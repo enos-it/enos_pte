@@ -2,10 +2,9 @@ package com.enos.enospte.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val EnosGreen = Color(0xFF527D70)
+val EnosLightGreen = Color(0xFFDCEBE2)
+val EnosCard = Color(0xFFE8F0EA)
+val EnosBackground = Color(0xFFF8FAF8)
+val EnosInk = Color(0xFF30343A)
+val EnosRed = Color(0xFFD52B1E)

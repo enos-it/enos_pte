@@ -1,5 +1,7 @@
 package com.enos.enospte.ui.meters.components
 
+import com.enos.enospte.data.model.displayName
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,43 +43,12 @@ import com.enos.enospte.data.datastore.MeterRoutineDefinition
 import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 
+/** Admin bližnjice na vnosu števcev (naslov in gumb Nazaj sta v zgornji vrstici zaslona). */
 @Composable
-fun MeterEntryHeader(
-    enteredBy: String,
+fun MeterAdminActions(
     isAdmin: Boolean,
-    onOpenSettings: () -> Unit,
-    onLogout: () -> Unit,
     onAdminHistory: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column {
-            Text(
-                text = "VNOS",
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            Text(
-                text = "Prijavljen: $enteredBy",
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(onClick = onOpenSettings) {
-                Text("Nastavitve")
-            }
-
-            Button(onClick = onLogout) {
-                Text("Odjava")
-            }
-        }
-    }
-
     if (isAdmin) {
         AssistChip(
             onClick = onAdminHistory,
@@ -232,13 +204,11 @@ fun MeterInputSection(
     valueText: String,
     valueError: String?,
     isSaving: Boolean,
-    isSending: Boolean,
     focusRequester: FocusRequester,
     onMeterExpandedChange: (Boolean) -> Unit,
     onMeterSelected: (Meter) -> Unit,
     onValueChange: (String) -> Unit,
     onSave: () -> Unit,
-    onSend: () -> Unit,
     isValueValid: Boolean
 ) {
     ExposedDropdownMenuBox(
@@ -247,10 +217,10 @@ fun MeterInputSection(
     ) {
         OutlinedTextField(
             value = buildString {
-                append(selectedMeter.name.label)
+                append(selectedMeter.displayName)
 
-                if (selectedMeter.unit.label.isNotBlank()) {
-                    append(" (${selectedMeter.unit.label})")
+                if (selectedMeter.unit.isNotBlank()) {
+                    append(" (${selectedMeter.unit})")
                 }
             },
             onValueChange = {},
@@ -281,10 +251,10 @@ fun MeterInputSection(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            if (meter.unit.label.isNotBlank()) {
-                                "${meter.name.label} (${meter.unit.label})"
+                            if (meter.unit.isNotBlank()) {
+                                "${meter.displayName} (${meter.unit})"
                             } else {
-                                meter.name.label
+                                meter.displayName
                             }
                         )
                     },
@@ -312,10 +282,10 @@ fun MeterInputSection(
                 )
             } else {
                 Text(
-                    if (selectedMeter.decimals == 0) {
-                        "Celotno število"
-                    } else {
-                        "1 decimalka (npr. 1234.5)"
+                    when (selectedMeter.decimals) {
+                        0 -> "Celo število"
+                        1 -> "Največ 1 decimalka (npr. 1234.5)"
+                        else -> "Največ ${selectedMeter.decimals} decimalki (npr. 1234.${"5".repeat(selectedMeter.decimals)})"
                     }
                 )
             }
@@ -345,17 +315,6 @@ fun MeterInputSection(
             } else {
                 "Shrani"
             }
-        )
-    }
-
-    Button(
-        onClick = onSend,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !isSending
-    ) {
-        Text(
-            if (isSending) "Pošiljam..."
-             else "Pošlji"
         )
     }
 }
@@ -397,9 +356,9 @@ fun ColumnScope.RecentReadingsSection(
         ) { reading ->
             val meter = meterById[reading.meterId]
             val meterLabel =
-                meter?.name?.label ?: reading.meterId
+                meter?.displayName ?: reading.meterId
             val unitLabel =
-                meter?.unit?.label.orEmpty()
+                meter?.unit.orEmpty()
             val valueLabel =
                 meter?.let {
                     formatValue(it, reading.value)

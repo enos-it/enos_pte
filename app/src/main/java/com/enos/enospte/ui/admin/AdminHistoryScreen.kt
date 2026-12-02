@@ -1,5 +1,7 @@
 package com.enos.enospte.ui.admin
 
+import com.enos.enospte.data.model.displayName
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +19,11 @@ import androidx.compose.ui.unit.dp
 import com.enos.enospte.data.model.ActivityLog
 import com.enos.enospte.data.model.ActivityEventType
 import com.enos.enospte.data.model.Meter
+import com.enos.enospte.ui.woodchips.ChipDelivery
+import com.enos.enospte.ui.woodchips.ChipChange
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import com.enos.enospte.data.model.Reading
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -37,19 +44,20 @@ fun AdminHistoryScreen(
     readings: List<Reading>,
     activityLogs: List<ActivityLog>,
     meters: List<Meter>,
+    chipDeliveries: List<ChipDelivery>,
     onBack: () -> Unit,
     onDeleteAll: () -> Unit
 ) {
     val meterById = remember(meters) { meters.associateBy { it.id } }
 
     // --- filter options ---
-    val userOptions = remember(readings, activityLogs) {
+    val userOptions = remember(readings, activityLogs, chipDeliveries) {
         val fromReadings = readings.map { it.enteredBy }
         val fromEvents = activityLogs.map { it.userName }
-        listOf("Vsi") + (fromReadings + fromEvents).distinct().sorted()
+        listOf("Vsi") + (fromReadings + fromEvents + chipDeliveries.flatMap { d -> d.changes.map { it.user } }).distinct().sorted()
     }
     val siteOptions = remember(meters) {
-        listOf("Vsi") + meters.map { it.site.name }.distinct().sorted()
+        listOf("Vsi") + meters.map { it.site }.distinct().sorted()
     }
 
     var timeFilter by remember { mutableStateOf(TimeFilter.ALL) }
@@ -61,7 +69,7 @@ fun AdminHistoryScreen(
     var siteExpanded by remember { mutableStateOf(false) }
 
     // --- Tabs ---
-    var tab by remember { mutableIntStateOf(0) } // 0=Vpisi, 1=Dogodki
+    var tab by remember { mutableIntStateOf(0) } // 0=Vpisi, 1=Dogodki, 2=Sekanci
 
     // --- filtering helpers ---
     fun timeOk(ts: Long): Boolean = when (timeFilter) {
@@ -76,13 +84,13 @@ fun AdminHistoryScreen(
     fun siteOkReading(meterId: String): Boolean {
         if (selectedSite == "Vsi") return true
         val site = meterById[meterId]?.site
-        return site?.name == selectedSite
+        return site == selectedSite
     }
 
     fun searchOkReading(meterId: String): Boolean {
         val q = search.text.trim()
         if (q.isEmpty()) return true
-        val name = meterById[meterId]?.name?.label ?: meterId
+        val name = meterById[meterId]?.displayName ?: meterId
         return name.contains(q, ignoreCase = true)
     }
 
@@ -127,6 +135,20 @@ fun AdminHistoryScreen(
             .filter { searchOkEvent(it) }
             .sortedByDescending { it.timestampMs }
             .toList()
+    }
+
+    val chipEvents = remember(chipDeliveries, timeFilter, selectedUser, selectedSite, search) {
+        chipDeliveries.flatMap { d -> d.changes.map { c -> d to c } }
+            .filter { (d, c) ->
+                val stamp = runCatching {
+                    LocalDateTime.parse(c.at, DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                }.getOrNull()
+                (stamp == null || timeOk(stamp)) && userOk(c.user) &&
+                    (selectedSite == "Vsi" || selectedSite.equals("BELA", ignoreCase = true)) &&
+                    (search.text.isBlank() || listOf(d.number, d.supplier, d.plate, c.action, c.details, c.user)
+                        .any { it.contains(search.text.trim(), ignoreCase = true) })
+            }.asReversed()
     }
 
     // --- details dialog ---
@@ -262,8 +284,8 @@ fun AdminHistoryScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    val shown = if (tab == 0) filteredReadings.size else filteredEvents.size
-                    val total = if (tab == 0) readings.size else activityLogs.size
+                    val shown = when (tab) { 0 -> filteredReadings.size; 1 -> filteredEvents.size; else -> chipEvents.size }
+                    val total = when (tab) { 0 -> readings.size; 1 -> activityLogs.size; else -> chipDeliveries.sumOf { it.changes.size } }
                     Text(
                         text = "Prikaz: $shown / $total",
                         style = MaterialTheme.typography.labelMedium
@@ -289,6 +311,11 @@ fun AdminHistoryScreen(
                             selected = tab == 1,
                             onClick = { tab = 1 },
                             text = { Text("Dogodki") }
+                        )
+                        Tab(
+                            selected = tab == 2,
+                            onClick = { tab = 2 },
+                            text = { Text("Sekanci") }
                         )
                     }
                 }
@@ -321,10 +348,10 @@ fun AdminHistoryScreen(
 
                         items(dayReadings, key = { it.id }) { r ->
                             val m = meterById[r.meterId]
-                            val meterName = m?.name?.label ?: r.meterId
-                            val unit = m?.unit?.label.orEmpty()
+                            val meterName = m?.displayName ?: r.meterId
+                            val unit = m?.unit?.takeIf { it.isNotBlank() } ?: ""
                             val valueLabel = formatValue(m, r.value)
-                            val site = m?.site?.name
+                            val site = m?.site
 
                             Card(
                                 modifier = Modifier
@@ -344,7 +371,7 @@ fun AdminHistoryScreen(
                                         Text(formatTime(r.timestampMs))
 
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (site != null) {
+                                            if (!site.isNullOrBlank()) {
                                                 Text(site, style = MaterialTheme.typography.labelMedium)
                                             }
                                             Text(r.enteredBy)
@@ -363,7 +390,7 @@ fun AdminHistoryScreen(
                     }
                 }
 
-            } else {
+            } else if (tab == 1) {
 
                 if (filteredEvents.isEmpty()) {
                     item {
@@ -408,7 +435,7 @@ fun AdminHistoryScreen(
                                         Text(formatTime(e.timestampMs))
 
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (site != null) {
+                                            if (!site.isNullOrBlank()) {
                                                 Text(site, style = MaterialTheme.typography.labelMedium)
                                             }
                                             Text(e.userName)
@@ -421,13 +448,39 @@ fun AdminHistoryScreen(
                                     )
 
                                     // samo za readinge pokažemo opis (ne kažemo "PIN changed", "Routine updated", JSON, ...)
-                                    if (e.type == ActivityEventType.READING_SAVED) {
+                                    if (e.type == ActivityEventType.READING_SAVED ||
+                                        e.type == ActivityEventType.READING_WARNING_OVERRIDDEN
+                                    ) {
                                         Text(
                                             prettyEventMessage(e, meterById),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                     }
+                                    if (e.type == ActivityEventType.READING_WARNING_OVERRIDDEN) {
+                                        overriddenWarningText(e)?.let { warning ->
+                                            Text(
+                                                warning,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (chipEvents.isEmpty()) {
+                    item { Text("Ni aktivnosti sekancev za izbrane filtre.", modifier = Modifier.padding(16.dp)) }
+                } else {
+                    items(chipEvents) { (delivery, change) ->
+                        ElevatedCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${delivery.number} · ${delivery.supplier}", style = MaterialTheme.typography.titleMedium)
+                                Text("${change.at} · ${change.user}", style = MaterialTheme.typography.labelMedium)
+                                Text(change.action)
+                                if (change.details.isNotBlank()) Text(change.details, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -457,8 +510,8 @@ fun AdminHistoryScreen(
     // ---- Details dialog (read-only) ----
     selected?.let { r ->
         val m = meterById[r.meterId]
-        val meterName = m?.name?.label ?: r.meterId
-        val unit = m?.unit?.label.orEmpty()
+        val meterName = m?.displayName ?: r.meterId
+        val unit = m?.unit?.takeIf { it.isNotBlank() } ?: ""
         val valueLabel = formatValue(m, r.value)
 
         AlertDialog(
@@ -468,7 +521,7 @@ fun AdminHistoryScreen(
                 Text(
                     "Čas: ${formatTime(r.timestampMs)}\n" +
                             "Uporabnik: ${r.enteredBy}\n" +
-                            "Site: ${m?.site?.name ?: "?"}\n" +
+                            "Site: ${m?.site ?: "?"}\n" +
                             "Števec: $meterName\n" +
                             "Vrednost: $valueLabel${if (unit.isNotBlank()) " $unit" else ""}\n" +
                             "ID: ${r.id}"
@@ -553,6 +606,7 @@ private fun prettyType(type: String): String = when (type) {
     "ROUTINE_MODE_CHANGED" -> "Spremenjen način rutine"
 
     ActivityEventType.READING_SAVED -> "Vpis števca"
+    ActivityEventType.READING_WARNING_OVERRIDDEN -> "Vpis kljub opozorilu"
     ActivityEventType.READING_DELETED -> "Izbris vpisa"
     ActivityEventType.READING_UPDATED -> "Popravek vpisa"
     ActivityEventType.READINGS_DELETE_ALL -> "Izbris vseh vpisov"
@@ -583,6 +637,7 @@ private fun typeIcon(type: String): String = when (type) {
     "ROUTINE_CLEARED" -> "🗑️"
 
     ActivityEventType.READING_SAVED -> "📝"
+    ActivityEventType.READING_WARNING_OVERRIDDEN -> "⚠️"
     ActivityEventType.READING_DELETED, ActivityEventType.READING_UPDATED -> "✏️"
     ActivityEventType.READINGS_DELETE_ALL -> "🧹"
 
@@ -595,7 +650,9 @@ private fun typeIcon(type: String): String = when (type) {
 }
 
 private fun prettyEventMessage(e: ActivityLog, meterById: Map<String, Meter>): String {
-    if (e.type != ActivityEventType.READING_SAVED) return e.message
+    if (e.type != ActivityEventType.READING_SAVED &&
+        e.type != ActivityEventType.READING_WARNING_OVERRIDDEN
+    ) return e.message
 
     // pričakujemo format "meterId = value"
     val raw = e.message
@@ -606,11 +663,16 @@ private fun prettyEventMessage(e: ActivityLog, meterById: Map<String, Meter>): S
     val value = parts[1]
 
     val m = meterById[meterId]
-    val name = m?.name?.label ?: meterId
-    val unit = m?.unit?.label.orEmpty()
+    val name = m?.displayName ?: meterId
+    val unit = m?.unit?.takeIf { it.isNotBlank() } ?: ""
 
     return if (unit.isNotBlank()) "$name = $value $unit" else "$name = $value"
 }
+
+private fun overriddenWarningText(e: ActivityLog): String? =
+    e.detailsJson?.let { json ->
+        runCatching { org.json.JSONObject(json).optString("warning") }.getOrNull()
+    }?.takeIf { it.isNotBlank() }
 
 private fun eventSiteLabel(e: ActivityLog): String? {
     val d = e.detailsJson

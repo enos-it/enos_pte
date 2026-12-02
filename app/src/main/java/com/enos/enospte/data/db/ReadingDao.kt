@@ -18,9 +18,20 @@ interface ReadingDao {
     @Query("DELETE FROM readings WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("DELETE FROM readings WHERE enteredBy = :userId")
-    suspend fun deleteByUserId(userId: String)
-
     @Query("DELETE FROM readings")
     suspend fun deleteAll()
+
+    // ---- pošiljanje na strežnik ----
+
+    @Query("SELECT COUNT(*) FROM readings WHERE sentAtMs IS NULL AND enteredBy = :enteredBy")
+    fun observeUnsentCountByUser(enteredBy: String): Flow<Int>
+
+    @Query("SELECT * FROM readings WHERE sentAtMs IS NULL AND enteredBy = :enteredBy ORDER BY timestampMs ASC")
+    fun observeUnsentByUser(enteredBy: String): Flow<List<ReadingEntity>>
+
+    @Query("SELECT * FROM readings WHERE sentAtMs IS NULL AND enteredBy = :enteredBy ORDER BY timestampMs ASC")
+    suspend fun getUnsentByUser(enteredBy: String): List<ReadingEntity>
+
+    @Query("UPDATE readings SET sentAtMs = :sentAtMs WHERE id IN (:ids)")
+    suspend fun markSent(ids: List<String>, sentAtMs: Long)
 }

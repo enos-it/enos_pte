@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enos.enospte.data.datastore.MeterRoutineConfig
 import com.enos.enospte.data.model.Meter
-import com.enos.enospte.data.model.SubGroup
 import com.enos.enospte.ui.meters.components.ExpandableGroupRow
 import com.enos.enospte.ui.meters.components.ExpandableSubgroupRow
 import com.enos.enospte.ui.meters.components.MeterSearchField
@@ -59,7 +58,7 @@ fun MeterOrderScreen(
     }
 
     val sites = remember(meters) {
-        meters.map { it.site.name }.distinct().sorted()
+        meters.map { it.site }.distinct().sorted()
     }
 
     var selectedSite by remember {
@@ -91,7 +90,7 @@ fun MeterOrderScreen(
     }
 
     val metersForSite = remember(meters, selectedSite) {
-        meters.filter { it.site.name == selectedSite }
+        meters.filter { it.site == selectedSite }
     }
 
     val filteredMetersForSite = remember(metersForSite, searchText) {
@@ -101,18 +100,18 @@ fun MeterOrderScreen(
             metersForSite
         } else {
             metersForSite.filter { meter ->
-                meter.name.label.contains(query, ignoreCase = true) ||
+                meter.name.contains(query, ignoreCase = true) ||
                     meter.id.contains(query, ignoreCase = true) ||
-                    meter.group.name.contains(query, ignoreCase = true) ||
-                    meter.subgroup.label.contains(query, ignoreCase = true) ||
-                    meter.unit.label.contains(query, ignoreCase = true)
+                    meter.group.contains(query, ignoreCase = true) ||
+                    meter.subgroup.contains(query, ignoreCase = true) ||
+                    meter.unit.contains(query, ignoreCase = true)
             }
         }
     }
 
     val metersByGroup = remember(filteredMetersForSite) {
         filteredMetersForSite.groupBy {
-            it.group.name
+            it.group.ifBlank { "OSTALO" }
         }
     }
 
@@ -313,7 +312,7 @@ fun MeterOrderScreen(
 
                         if (groupExpanded) {
                             val directMeters = groupMeters.filter {
-                                it.subgroup == SubGroup.EMPTY
+                                it.subgroup.isBlank()
                             }
 
                             directMeters.forEach { meter ->
@@ -332,8 +331,8 @@ fun MeterOrderScreen(
                             }
 
                             val metersBySubgroup = groupMeters
-                                .filter { it.subgroup != SubGroup.EMPTY }
-                                .groupBy { it.subgroup.label }
+                                .filter { it.subgroup.isNotBlank() }
+                                .groupBy { it.subgroup }
 
                             metersBySubgroup.forEach {
                                     (subgroupName, subgroupMeters) ->

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logotip ENOS za zacetni zaslon (Android 12+) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group>
+        <clip-path android:pathData="M144,74 A70,70 0 1,1 144,214 A70,70 0 1,1 144,74 Z" />
+        <path
+            android:fillColor="@color/enos_red"
+            android:pathData="M144,74 A70,70 0 1,1 144,214 A70,70 0 1,1 144,74 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M196.53,115.27 C147.62,95.41 67.88,113.46 67.88,147.44 C67.88,175.53 120.58,181.36 152.78,180.14 C133.41,171.71 96.52,162.32 96.52,141.78 C96.52,121.25 133.15,113.38 196.53,115.27 Z" />
+    </group>
+</vector>

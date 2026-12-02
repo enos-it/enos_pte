@@ -9,6 +9,8 @@ import com.enos.enospte.data.model.ActivityLog
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.repository.ActivityLogRepository
 import com.enos.enospte.data.repository.ReadingRepository
+import com.enos.enospte.data.repository.SendResult
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -18,8 +20,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db by lazy { DatabaseProvider.get(app) }
 
-    private val prefs by lazy { UserPrefsStorage(app) }
-
     private val readingRepo: ReadingRepository by lazy {
         ReadingRepository(db.readingDao(), db.activityLogDao())
     }
@@ -28,18 +28,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ActivityLogRepository(db.activityLogDao())
     }
 
+    private val prefs by lazy { UserPrefsStorage(app) }
+
     val readings: StateFlow<List<Reading>> =
         readingRepo.readings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val activityLogs: StateFlow<List<ActivityLog>> =
         activityRepo.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val lastSyncTimestamp: StateFlow<Long> =
-        prefs.observeLastSyncTimestamp()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
-
-    fun addReading(reading: Reading) {
-        viewModelScope.launch { readingRepo.addReading(reading) }
+    fun addReading(reading: Reading, overriddenWarning: String? = null, site: String? = null) {
+        viewModelScope.launch { readingRepo.addReading(reading, overriddenWarning, site) }
     }
 
     fun deleteReading(id: String) {
@@ -54,13 +52,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { readingRepo.deleteAllReadings() }
     }
 
-    fun updateLastSyncTimestamp(timestampMs: Long) {
-        viewModelScope.launch {
-            prefs.setLastSyncTimestamp(timestampMs)
-        }
-    }
+    // ---- strežnik ----
 
-    suspend fun postReadingsToServer(readingsList: List<Reading>): Result<Unit> {
-        return readingRepo.postReadingsToServer(readingsList)
-    }
+    fun unsentCount(enteredBy: String): Flow<Int> = readingRepo.unsentCount(enteredBy)
+
+    fun unsentReadings(enteredBy: String): Flow<List<Reading>> = readingRepo.unsentReadings(enteredBy)
+
+    /** Pošlje neposlane odčitke prijavljenega uporabnika. */
+    suspend fun sendToServer(enteredBy: String): Result<SendResult> =
+        readingRepo.sendUnsentToServer(prefs.getServerUrl(), enteredBy)
 }

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.EnosPTE" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.EnosPTE" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Enaka barva kot ozadje prijavnega zaslona, da ob zagonu ni belega ali sivega prebliska -->
+        <item name="android:windowBackground">@color/enos_background</item>
+    </style>
 </resources>

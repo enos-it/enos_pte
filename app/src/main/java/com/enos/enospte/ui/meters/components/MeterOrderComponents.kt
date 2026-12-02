@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.enos.enospte.data.model.Meter
-import com.enos.enospte.data.model.SubGroup
 
 @Composable
 fun SiteSelector(
@@ -80,7 +79,7 @@ fun RoutineOrderRow(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = meter.name.label,
+                    text = meter.name,
                     style = MaterialTheme.typography.titleMedium
                 )
 
@@ -261,13 +260,13 @@ fun MeterSelectionRow(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = meter.name.label,
+                    text = meter.name,
                     style = MaterialTheme.typography.bodyLarge
                 )
 
-                if (meter.unit.label.isNotBlank()) {
+                if (meter.unit.isNotBlank()) {
                     Text(
-                        text = meter.unit.label,
+                        text = meter.unit,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -392,8 +391,8 @@ private fun BulkSelectionActions(
 private fun meterCategoryPath(
     meter: Meter
 ): String {
-    return if (meter.subgroup != SubGroup.EMPTY) {
-        "${meter.site} • ${meter.group} • ${meter.subgroup.label}"
+    return if (meter.subgroup.isNotBlank()) {
+        "${meter.site} • ${meter.group} • ${meter.subgroup}"
     } else {
         "${meter.site} • ${meter.group}"
     }

@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -21,7 +24,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enos.enospte.data.datastore.MeterRoutineConfig
@@ -29,11 +31,22 @@ import com.enos.enospte.data.datastore.MeterRoutineStorage
 import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.source.MeterCatalog
+import com.enos.enospte.domain.validation.ReadingPlausibility
 import com.enos.enospte.ui.meters.components.EmptyMetersCard
-import com.enos.enospte.ui.meters.components.MeterEntryHeader
+import com.enos.enospte.ui.meters.components.MeterAdminActions
+import com.enos.enospte.ui.dashboard.EnosTopLogo
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.font.FontWeight
 import com.enos.enospte.ui.meters.components.MeterInputSection
 import com.enos.enospte.ui.meters.components.MeterViewSelector
 import com.enos.enospte.ui.meters.components.RecentReadingsSection
+import com.enos.enospte.ui.meters.components.ReviewEntryButton
 import com.enos.enospte.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -44,19 +57,20 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeterEntryScreen(
     enteredBy: String,
     userId: String,
     isAdmin: Boolean,
-    onLogout: () -> Unit,
+    onBack: () -> Unit,
     onAdminHistory: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenReview: () -> Unit = {},
     modifier: Modifier = Modifier,
     vm: MainViewModel = viewModel()
 ) {
     val readings by vm.readings.collectAsState()
-    val lastSyncTimestamp by vm.lastSyncTimestamp.collectAsState()
+    val unsentCount by remember(enteredBy) { vm.unsentCount(enteredBy) }.collectAsState(initial = 0)
 
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -83,7 +97,7 @@ fun MeterEntryScreen(
     }
 
     val sites = remember(baseMeters) {
-        baseMeters.map { it.site.name }.distinct().sorted()
+        baseMeters.map { it.site }.distinct().sorted()
     }
 
     var selectedSite by remember {
@@ -97,7 +111,7 @@ fun MeterEntryScreen(
     ) {
         routines.filter { routine ->
             routine.meterIds.any { meterId ->
-                meterById[meterId]?.site?.name == selectedSite
+                meterById[meterId]?.site == selectedSite
             }
         }
     }
@@ -119,7 +133,7 @@ fun MeterEntryScreen(
     }
 
     val metersForSite = remember(baseMeters, selectedSite) {
-        baseMeters.filter { it.site.name == selectedSite }
+        baseMeters.filter { it.site == selectedSite }
     }
 
     val activeRoutineMeters = remember(activeRoutine, meterById) {
@@ -142,7 +156,7 @@ fun MeterEntryScreen(
         if (activeRoutine == null) {
             metersForSite
         } else {
-            routineMeters.filter { it.site.name == selectedSite }
+            routineMeters.filter { it.site == selectedSite }
         }
     }
 
@@ -203,7 +217,7 @@ fun MeterEntryScreen(
             false
         } else {
             activeRoutineMeters
-                .filter { it.site.name == selectedSite }
+                .filter { it.site == selectedSite }
                 .all { it.id in todaysMeterIds }
         }
     }
@@ -214,8 +228,8 @@ fun MeterEntryScreen(
     val valueFocusRequester = remember { FocusRequester() }
 
     var isSaving by remember { mutableStateOf(false) }
-    var isSending by remember {mutableStateOf(false)}
     var valueError by remember { mutableStateOf<String?>(null) }
+    var plausibilityWarning by remember { mutableStateOf<String?>(null) }
     var valueText by remember { mutableStateOf("") }
     var valueDirty by remember { mutableStateOf(false) }
     var meterExpanded by remember { mutableStateOf(false) }
@@ -240,48 +254,14 @@ fun MeterEntryScreen(
         )
     }
 
-    fun sendAll() {
-        if (isSending) return
-
-        val unsentReadings = readings.filter { it.timestampMs > lastSyncTimestamp }
-
-        if (unsentReadings.isEmpty()) {
-            scope.launch {
-                snackbarHostState.showSnackbar("Ni novih vnosov za pošiljanje.")
-            }
-            return
-        }
-
-        isSending = true
-        scope.launch {
-            val maxTimestamp = unsentReadings.maxOf { it.timestampMs }
-            val result = vm.postReadingsToServer(unsentReadings)
-            isSending = false
-
-            result.fold(
-                onSuccess = {
-                    vm.updateLastSyncTimestamp(maxTimestamp)
-                    snackbarHostState.showSnackbar(
-                        "Uspešno poslano na strežnik (${unsentReadings.size} novih zapisov)!"
-                    )
-                },
-                onFailure = { error ->
-                    snackbarHostState.showSnackbar(
-                        "Napaka pri pošiljanju: ${error.localizedMessage ?: error.message ?: "Neznana napaka"}"
-                    )
-                }
-            )
-        }
-    }
-
-    fun saveCurrent() {
+    fun saveCurrent(overriddenWarning: String? = null) {
         if (isSaving) return
 
         if (!isValidForMeter(selectedMeter, valueText)) {
-            valueError = if (selectedMeter.decimals == 0) {
-                "Dovoljene so samo cele številke."
-            } else {
-                "Dovoljena je največ 1 decimalka (npr. 1234.5)."
+            valueError = when (selectedMeter.decimals) {
+                0 -> "Dovoljene so samo cele številke."
+                1 -> "Dovoljena je največ 1 decimalka (npr. 1234.5)."
+                else -> "Dovoljenih je največ ${selectedMeter.decimals} decimalk."
             }
             return
         }
@@ -296,6 +276,21 @@ fun MeterEntryScreen(
             return
         }
 
+        // Soft check: warn about implausible drops/jumps, but allow saving anyway.
+        if (overriddenWarning == null) {
+            val warning = ReadingPlausibility.check(
+                meter = selectedMeter,
+                value = value,
+                nowMs = System.currentTimeMillis(),
+                meterReadings = readings
+            )
+            if (warning != null) {
+                keyboard?.hide()
+                plausibilityWarning = warning
+                return
+            }
+        }
+
         isSaving = true
         valueError = null
 
@@ -306,7 +301,9 @@ fun MeterEntryScreen(
                 value = value,
                 timestampMs = System.currentTimeMillis(),
                 enteredBy = enteredBy
-            )
+            ),
+            overriddenWarning = overriddenWarning,
+            site = selectedMeter.site
         )
 
         val index = effectiveMeters.indexOfFirst {
@@ -361,7 +358,43 @@ fun MeterEntryScreen(
         }
     }
 
+    plausibilityWarning?.let { warning ->
+        AlertDialog(
+            onDismissRequest = { plausibilityWarning = null },
+            title = { Text("Preveri vrednost") },
+            text = { Text(warning) },
+            confirmButton = {
+                TextButton(onClick = {
+                    plausibilityWarning = null
+                    saveCurrent(overriddenWarning = warning)
+                }) { Text("SHRANI VSEENO") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    plausibilityWarning = null
+                    valueFocusRequester.requestFocus()
+                }) { Text("Popravi") }
+            }
+        )
+    }
+
+    com.enos.enospte.ui.theme.EnosBackground {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { Text("VPIS ŠTEVCEV", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Nazaj")
+                    }
+                },
+                actions = { EnosTopLogo() },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
+                )
+            )
+        },
         snackbarHost = {
             SnackbarHost(snackbarHostState)
         }
@@ -373,11 +406,8 @@ fun MeterEntryScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MeterEntryHeader(
-                enteredBy = enteredBy,
+            MeterAdminActions(
                 isAdmin = isAdmin,
-                onOpenSettings = onOpenSettings,
-                onLogout = onLogout,
                 onAdminHistory = onAdminHistory
             )
 
@@ -422,7 +452,7 @@ fun MeterEntryScreen(
             val emptyMessage = when {
                 activeRoutine != null &&
                     routines.isEmpty() ->
-                    "Pojdi v Nastavitve in ustvari vsaj eno rutino."
+                    "V glavnem meniju odpri Nastavitve in ustvari vsaj eno rutino."
 
                 selectedSite.isNotBlank() &&
                     effectiveMeters.isEmpty() &&
@@ -456,7 +486,6 @@ fun MeterEntryScreen(
                     valueText = valueText,
                     valueError = valueError,
                     isSaving = isSaving,
-                    isSending = isSending,
                     focusRequester = valueFocusRequester,
                     onMeterExpandedChange = {
                         meterExpanded = it
@@ -471,14 +500,18 @@ fun MeterEntryScreen(
                         valueDirty = true
                         valueError = null
                     },
-                    onSave = ::saveCurrent,
-                    onSend = ::sendAll,
+                    onSave = { saveCurrent() },
                     isValueValid = isValidForMeter(
                         selectedMeter,
                         valueText
                     )
                 )
             }
+
+            ReviewEntryButton(
+                unsentCount = unsentCount,
+                onClick = onOpenReview
+            )
 
             RecentReadingsSection(
                 readings = readings,
@@ -491,6 +524,7 @@ fun MeterEntryScreen(
             )
         }
     }
+}
 }
 
 private fun startOfTodayMs(): Long {
@@ -524,11 +558,12 @@ private fun isValidForMeter(
 
     if (trimmed.isEmpty()) return false
 
-    val regex = if (meter.decimals == 0) {
+    val regex = if (meter.decimals <= 0) {
         Regex("""^\d+$""")
     } else {
-        Regex("""^\d+(\.\d)?$""")
+        Regex("""^\d+(\.\d{1,${meter.decimals}})?$""")
     }
 
     return regex.matches(trimmed)
 }
+

@@ -1,57 +1,39 @@
 package com.enos.enospte.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+private val EnosColors = lightColorScheme(
+    primary = EnosGreen,
     onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primaryContainer = EnosLightGreen,
+    onPrimaryContainer = EnosInk,
+    secondary = EnosGreen,
+    secondaryContainer = EnosCard,
+    background = EnosBackground,
+    onBackground = EnosInk,
+    surface = EnosBackground,
+    onSurface = EnosInk,
+    surfaceVariant = EnosLightGreen,
+    surfaceDim = Color(0xFFE4EEE8),
+    surfaceBright = EnosBackground,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = EnosLightGreen,
+    surfaceContainer = EnosLightGreen,
+    surfaceContainerHigh = EnosLightGreen,
+    surfaceContainerHighest = EnosLightGreen,
+    onSurfaceVariant = Color(0xFF5B6661),
+    outline = Color(0xFF84948C),
+    error = EnosRed
 )
 
 @Composable
 fun EnosPTETheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = false,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    MaterialTheme(colorScheme = EnosColors, typography = Typography, content = content)
 }

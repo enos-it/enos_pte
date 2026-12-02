@@ -13,9 +13,22 @@ import com.enos.enospte.core.navigation.Routes
 import com.enos.enospte.domain.model.UserRole
 import com.enos.enospte.session.SessionViewModel
 import com.enos.enospte.ui.admin.AdminHistoryRoute
+import com.enos.enospte.ui.admin.AdminWoodchipsScreen
 import com.enos.enospte.ui.admin.AdminHomeScreen
 import com.enos.enospte.ui.admin.AdminUsersScreen
 import com.enos.enospte.ui.login.LoginScreen
+import com.enos.enospte.ui.dashboard.DashboardScreen
+import com.enos.enospte.ui.woodchips.DeliveryFormScreen
+import com.enos.enospte.ui.woodchips.SamplingScreen
+import com.enos.enospte.ui.woodchips.DryWeighingScreen
+import com.enos.enospte.ui.woodchips.WoodchipStore
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.enos.enospte.ui.woodchips.WoodchipsScreen
+import com.enos.enospte.ui.woodchips.WoodchipsPlaceholderScreen
 import com.enos.enospte.ui.meters.metersGraph
 import com.enos.enospte.ui.settings.SettingsScreen
 import com.enos.enospte.viewmodel.MainViewModel
@@ -26,12 +39,16 @@ fun AppNav(sessionVm: SessionViewModel) {
     val session by sessionVm.session.collectAsState()
     val latestSession = rememberUpdatedState(session)
     val mainVm: MainViewModel = viewModel()
+    val context = LocalContext.current
+    val chipStore = remember(context) { WoodchipStore(context) }
+    var editingDeliveryId by remember { mutableStateOf<String?>(null) }
+    var addWeighingOnOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(session.isLoggedIn, session.role) {
         val target = when {
             !session.isLoggedIn -> Routes.LOGIN
             session.role == UserRole.ADMIN -> Routes.ADMIN_HOME
-            else -> Routes.METER_ENTRY
+            else -> Routes.DASHBOARD
         }
 
         val current = nav.currentBackStackEntry?.destination?.route
@@ -54,6 +71,72 @@ fun AppNav(sessionVm: SessionViewModel) {
                     sessionVm.login(userProfile)
                 }
             )
+        }
+
+        composable(Routes.DASHBOARD) {
+            val userId = session.userId
+            val enteredBy = session.enteredBy
+            if (!session.isLoggedIn || session.role != UserRole.USER || userId.isNullOrBlank() || enteredBy.isNullOrBlank()) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            DashboardScreen(
+                enteredBy = enteredBy,
+                onMeters = { nav.navigate(Routes.METER_ENTRY) },
+                onWoodchips = { nav.navigate(Routes.WOODCHIPS) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onLogout = { sessionVm.logout() }
+            )
+        }
+
+        composable(Routes.WOODCHIPS) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            WoodchipsScreen(
+                store = chipStore,
+                onEdit = { id -> editingDeliveryId = id; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) },
+                onAddWeighing = { id -> editingDeliveryId = id; addWeighingOnOpen = true; nav.navigate(Routes.WOODCHIPS_NEW) },
+                onSampling = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_SAMPLING) },
+                onDryWeighing = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_DRY) },
+                onBack = { nav.popBackStack() },
+                onNewDelivery = { editingDeliveryId = null; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) },
+                onHistory = { nav.navigate(Routes.WOODCHIPS_HISTORY) },
+                enteredBy = session.enteredBy.orEmpty()
+            )
+        }
+
+        composable(Routes.WOODCHIPS_NEW) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            DeliveryFormScreen(store = chipStore, deliveryId = editingDeliveryId, enteredBy = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() }, startWithNewWeighing = addWeighingOnOpen)
+        }
+
+        composable(Routes.WOODCHIPS_SAMPLING) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            SamplingScreen(store = chipStore, deliveryId = editingDeliveryId, enteredBy = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() })
+        }
+
+        composable(Routes.WOODCHIPS_DRY) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            DryWeighingScreen(store = chipStore, deliveryId = editingDeliveryId, enteredBy = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() })
+        }
+
+        composable(Routes.WOODCHIPS_HISTORY) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            com.enos.enospte.ui.woodchips.WoodchipsHistoryScreen(store = chipStore, onBack = { nav.popBackStack() }, onEdit = { id -> editingDeliveryId = id; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) }, onDryWeighing = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_DRY) }, enteredBy = session.enteredBy.orEmpty())
         }
 
         metersGraph(
@@ -83,9 +166,17 @@ fun AppNav(sessionVm: SessionViewModel) {
                 enteredBy = enteredBy,
                 onUsers = { nav.navigate(Routes.ADMIN_USERS) },
                 onHistory = { nav.navigate(Routes.ADMIN_HISTORY) },
-                onChangePin = { nav.navigate(Routes.ADMIN_SETTINGS) },
+                onWoodchips = { nav.navigate(Routes.ADMIN_WOODCHIPS) },
                 onLogout = { sessionVm.logout() }
             )
+        }
+
+        composable(Routes.ADMIN_WOODCHIPS) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminWoodchipsScreen(store = chipStore, onBack = { nav.popBackStack() })
         }
 
         composable(Routes.ADMIN_USERS) {
@@ -141,6 +232,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 return@composable
             }
 
+            com.enos.enospte.ui.theme.EnosBackground {
             SettingsScreen(
                 userId = userId,
                 enteredBy = enteredBy,
@@ -151,31 +243,8 @@ fun AppNav(sessionVm: SessionViewModel) {
                     nav.navigate(Routes.meterOrder(routineId))
                 }
             )
-        }
-
-        composable(Routes.ADMIN_SETTINGS) {
-            val userId = session.userId
-            val enteredBy = session.enteredBy
-
-            if (
-                !session.isLoggedIn ||
-                session.role != UserRole.ADMIN ||
-                userId.isNullOrBlank() ||
-                enteredBy.isNullOrBlank()
-            ) {
-                LaunchedEffect(Unit) {
-                    sessionVm.logout()
-                }
-                return@composable
             }
-
-            SettingsScreen(
-                userId = userId,
-                enteredBy = enteredBy,
-                isAdmin = true,
-                showRoutineSettings = false,
-                onBack = { nav.popBackStack() }
-            )
         }
+
     }
 }

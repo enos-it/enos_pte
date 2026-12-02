@@ -13,5 +13,7 @@ data class ReadingEntity(
     val meterId: String,
     val value: Double,
     val timestampMs: Long,
-    val enteredBy: String
+    val enteredBy: String,
+    /** Čas uspešnega pošiljanja na strežnik; null = še ni poslan (ali je bil po pošiljanju popravljen). */
+    val sentAtMs: Long? = null
 )

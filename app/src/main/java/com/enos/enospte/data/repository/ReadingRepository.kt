@@ -5,15 +5,32 @@ import com.enos.enospte.data.db.ActivityLogEntity
 import com.enos.enospte.data.db.ReadingDao
 import com.enos.enospte.data.db.ReadingEntity
 import com.enos.enospte.data.model.ActivityEventType
-import com.enos.enospte.data.model.DatabaseReading
+import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.network.ReadingApiService
+import com.enos.enospte.data.network.ServerCodes
+import com.enos.enospte.data.network.ServerReading
 import com.enos.enospte.data.source.MeterCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.UUID
+
+/** Rezultat pošiljanja na strežnik. */
+data class SendResult(
+    val sent: Int,
+    /** Števci, ki jih strežnik (še) ne pozna – njihovi odčitki ostanejo neposlani. */
+    val skippedMeterIds: Set<String>
+)
+
+class ServerSyncException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class ReadingRepository(
     private val dao: ReadingDao,
@@ -22,8 +39,37 @@ class ReadingRepository(
     val readings: Flow<List<Reading>> =
         dao.observeAll().map { list -> list.map { it.toModel() } }
 
-    suspend fun addReading(reading: Reading) {
+    /** Število odčitkov uporabnika, ki še niso bili poslani na strežnik. */
+    fun unsentCount(enteredBy: String): Flow<Int> = dao.observeUnsentCountByUser(enteredBy)
+
+    /** Neposlani odčitki uporabnika (za pregled popisa). */
+    fun unsentReadings(enteredBy: String): Flow<List<Reading>> =
+        dao.observeUnsentByUser(enteredBy).map { list -> list.map { it.toModel() } }
+
+    /**
+     * @param overriddenWarning plausibility warning the user confirmed with "Shrani vseeno";
+     *        logged as a separate READING_WARNING_OVERRIDDEN event for later review.
+     */
+    suspend fun addReading(reading: Reading, overriddenWarning: String? = null, site: String? = null) {
         dao.upsert(reading.toEntity())
+
+        if (overriddenWarning != null) {
+            activityDao.insert(
+                ActivityLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    timestampMs = System.currentTimeMillis(),
+                    userId = reading.enteredBy,
+                    userName = reading.enteredBy,
+                    type = ActivityEventType.READING_WARNING_OVERRIDDEN,
+                    message = "${reading.meterId} = ${reading.value}",
+                    detailsJson = JSONObject().apply {
+                        put("readingId", reading.id)
+                        if (site != null) put("site", site)
+                        put("warning", overriddenWarning)
+                    }.toString()
+                )
+            )
+        }
 
         activityDao.insert(
             ActivityLogEntity(
@@ -79,59 +125,61 @@ class ReadingRepository(
         )
     }
 
-    suspend fun postReadingsToServer(readings: List<Reading>): Result<Unit> {
-        return withContext(Dispatchers.IO) {
+    // ---- strežnik (SQL baza informatikov) ----
+
+    /**
+     * Pošlje neposlane odčitke prijavljenega uporabnika (enteredBy). Na strežnik gre tudi
+     * kdo je vpisal (enteredBy) in čas vpisa v aplikacijo (timestampMs). Po vsakem uspešnem paketu se odčitki označijo kot poslani,
+     * zato se ob prekinjeni povezavi ob naslednjem poskusu pošljejo samo preostali.
+     */
+    suspend fun sendUnsentToServer(baseUrl: String, enteredBy: String): Result<SendResult> =
+        withContext(Dispatchers.IO) {
             try {
-                val payload = readings.map { toDatabaseReading(it) }
-                val response = ReadingApiService.instance.postReadings(payload)
-                if (response.isSuccessful) {
-                    Result.success(Unit)
-                } else {
-                    Result.failure(Exception("Server Error ${response.code()}: ${response.message()}"))
+                val api = ReadingApiService.create(baseUrl)
+                val metersById = MeterCatalog.getMeters().associateBy { it.id }
+
+                val skipped = mutableSetOf<String>()
+                val payload = dao.getUnsentByUser(enteredBy).mapNotNull { entity ->
+                    entity.toServerReading(metersById[entity.meterId]).also {
+                        if (it == null) skipped += entity.meterId
+                    }
                 }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
 
-    suspend fun resetAndFetchUserReadings(userId: String): Result<Int> {
-        return withContext(Dispatchers.IO) {
-            try {
-                dao.deleteByUserId(userId)
+                payload.chunked(SEND_BATCH_SIZE).forEach { batch ->
+                    val response = api.postReadings(batch)
+                    if (!response.isSuccessful) {
+                        throw ServerSyncException("Strežnik je zavrnil podatke (napaka ${response.code()}).")
+                    }
+                    dao.markSent(batch.map { it.id }, System.currentTimeMillis())
+                }
 
-                val response = ReadingApiService.instance.getReadings(userId)
-                if (response.isSuccessful) {
-                    val fetchedReadings = response.body().orEmpty()
-//                    fetchedReadings.forEach { reading ->
-//                        dao.upsert(reading.toEntity())
-//                    }
-
+                if (payload.isNotEmpty()) {
                     activityDao.insert(
                         ActivityLogEntity(
                             id = UUID.randomUUID().toString(),
                             timestampMs = System.currentTimeMillis(),
-                            userId = userId,
-                            userName = userId,
-                            type = "READINGS_RESET",
-                            message = "Reset and fetched ${fetchedReadings.size} readings for $userId"
+                            userId = enteredBy,
+                            userName = enteredBy,
+                            type = ActivityEventType.READINGS_SENT,
+                            message = "Sent ${payload.size} readings to server",
+                            detailsJson = JSONObject().apply {
+                                put("count", payload.size)
+                                if (skipped.isNotEmpty()) put("skippedMeterIds", skipped.joinToString(","))
+                            }.toString()
                         )
                     )
-
-                    Result.success(fetchedReadings.size)
-                } else {
-                    Result.failure(Exception("Server Error ${response.code()}: ${response.message()}"))
                 }
+
+                Result.success(SendResult(sent = payload.size, skippedMeterIds = skipped))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Result.failure(e)
+                Result.failure(e.toServerSyncException())
             }
         }
-    }
 
-    companion object {
-        fun generateId(site: String, group: String, subgroup: String, name: String): String {
-            return "${site.lowercase()}_${group.lowercase()}_${subgroup.lowercase()}_${name.lowercase()}"
-        }
+    private companion object {
+        const val SEND_BATCH_SIZE = 200
     }
 }
 
@@ -151,24 +199,33 @@ private fun Reading.toEntity(): ReadingEntity = ReadingEntity(
     enteredBy = enteredBy
 )
 
-private fun toDatabaseReading(reading: Reading): DatabaseReading = DatabaseReading(
-    id = reading.id,
-    siteId = requireNotNull(MeterCatalog.getMeter(reading.meterId)) {
-        "Unknown meter ID: ${reading.meterId}"
-    }.site.id,
-    groupId = requireNotNull(MeterCatalog.getMeter(reading.meterId)) {
-        "Unknown meter ID: ${reading.meterId}"
-    }.group.id,
-    subGroupId = requireNotNull(MeterCatalog.getMeter(reading.meterId)) {
-        "Unknown meter ID: ${reading.meterId}"
-    }.subgroup.id,
-    unitId = requireNotNull(MeterCatalog.getMeter(reading.meterId)) {
-        "Unknown meter ID: ${reading.meterId}"
-    }.unit.id,
-    meterNameId = requireNotNull(MeterCatalog.getMeter(reading.meterId)) {
-        "Unknown meter ID: ${reading.meterId}"
-    }.name.id,
-    value = reading.value,
-    timestampMs = reading.timestampMs,
-    enteredBy = reading.enteredBy
-)
+/** Pretvori odčitek v obliko za strežnik; null, če števca strežnik ne pozna. */
+private fun ReadingEntity.toServerReading(meter: Meter?): ServerReading? {
+    if (meter == null) return null
+    val code = ServerCodes.meterCode(meterId) ?: return null
+    val unitId = ServerCodes.unitId(meter.unit) ?: return null
+    return ServerReading(
+        id = id,
+        siteId = code.siteId,
+        groupId = code.groupId,
+        subGroupId = code.subGroupId,
+        unitId = unitId,
+        meterNameId = code.meterNameId,
+        value = value,
+        timestampMs = timestampMs,
+        enteredBy = enteredBy
+    )
+}
+
+/** Razumljivo sporočilo za uporabnika. */
+private fun Exception.toServerSyncException(): ServerSyncException = when (this) {
+    is ServerSyncException -> this
+    is UnknownHostException, is ConnectException ->
+        ServerSyncException("Strežnik ni dosegljiv. Ali je naprava v službenem omrežju?", this)
+    is SocketTimeoutException ->
+        ServerSyncException("Strežnik se ni odzval pravočasno.", this)
+    is IOException ->
+        ServerSyncException("Napaka povezave: ${message ?: javaClass.simpleName}", this)
+    else ->
+        ServerSyncException("Napaka: ${message ?: javaClass.simpleName}", this)
+}

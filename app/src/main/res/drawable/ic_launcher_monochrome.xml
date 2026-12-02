@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enobarvna razlicica ikone za tematske ikone (Android 13+): zamah iz logotipa ENOS -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group>
+        <clip-path android:pathData="M54,18 A36,36 0 1,1 54,90 A36,36 0 1,1 54,18 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M79.51,40.05 C55.76,30.40 17.02,39.17 17.02,55.67 C17.02,69.31 42.62,72.15 58.26,71.55 C48.86,67.46 30.94,62.90 30.94,52.92 C30.94,42.95 48.73,39.12 79.51,40.05 Z" />
+    </group>
+</vector>

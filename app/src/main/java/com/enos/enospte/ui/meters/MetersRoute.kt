@@ -40,13 +40,35 @@ fun NavGraphBuilder.metersGraph(
             userId = userId,
             enteredBy = enteredBy,
             isAdmin = false,
-            onLogout = { sessionVm.logout() },
+            onBack = { navController.popBackStack() },
             onAdminHistory = {
                 navController.navigate(Routes.ADMIN_HISTORY)
             },
-            onOpenSettings = {
-                navController.navigate(Routes.SETTINGS)
+            onOpenReview = {
+                navController.navigate(Routes.METER_REVIEW)
             },
+            vm = mainVm
+        )
+    }
+
+    composable(Routes.METER_REVIEW) {
+        val session = sessionProvider()
+        val enteredBy = session.enteredBy
+
+        if (
+            !session.isLoggedIn ||
+            session.role != UserRole.USER ||
+            enteredBy.isNullOrBlank()
+        ) {
+            LaunchedEffect(Unit) {
+                sessionVm.logout()
+            }
+            return@composable
+        }
+
+        MeterReviewScreen(
+            enteredBy = enteredBy,
+            onBack = { navController.popBackStack() },
             vm = mainVm
         )
     }
