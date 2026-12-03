@@ -17,7 +17,7 @@ interface ReadingApiService {
 
     companion object {
         /** Privzeti naslov strežnika (notranje omrežje ENOS); spremeni se v Nastavitvah. */
-        const val DEFAULT_BASE_URL = "http://192.168.7.73:5000/"
+        const val DEFAULT_BASE_URL = "http://192.168.7.16:5077/"
 
         @Volatile
         private var cached: Pair<String, ReadingApiService>? = null

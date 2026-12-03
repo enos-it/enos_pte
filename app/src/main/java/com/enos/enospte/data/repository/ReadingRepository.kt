@@ -148,7 +148,18 @@ class ReadingRepository(
                 payload.chunked(SEND_BATCH_SIZE).forEach { batch ->
                     val response = api.postReadings(batch)
                     if (!response.isSuccessful) {
-                        throw ServerSyncException("Strežnik je zavrnil podatke (napaka ${response.code()}).")
+                        val detail = runCatching { response.errorBody()?.string() }
+                            .getOrNull()
+                            ?.replace(Regex("\\s+"), " ")
+                            ?.trim()
+                            ?.take(300)
+                            .orEmpty()
+                        throw ServerSyncException(
+                            buildString {
+                                append("Strežnik je zavrnil podatke (napaka ${response.code()}).")
+                                if (detail.isNotEmpty()) append(" Odgovor strežnika: $detail")
+                            }
+                        )
                     }
                     dao.markSent(batch.map { it.id }, System.currentTimeMillis())
                 }

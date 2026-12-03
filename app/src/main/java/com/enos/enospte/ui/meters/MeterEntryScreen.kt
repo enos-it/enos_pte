@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
@@ -20,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -319,42 +323,41 @@ fun MeterEntryScreen(
 
         valueText = ""
         valueDirty = false
-
-        keyboard?.hide()
-        focusManager.clearFocus()
         isSaving = false
 
-        scope.launch {
-            if (
-                effectiveMeters.isNotEmpty() &&
-                index >= 0
-            ) {
-                if (isRoutineMode && isLastInList) {
-                    snackbarHostState.showSnackbar(
-                        activeRoutine?.name?.let {
-                            "Rutina \"$it\" opravljena!"
-                        } ?: "Rutina opravljena!"
-                    )
+        // Takoj na naslednji števec – ne čakamo, da sporočilo (snackbar) izgine.
+        // Tipkovnica ostane odprta; zapre se samo, ko je rutina opravljena.
+        val routineFinished = effectiveMeters.isNotEmpty() && index >= 0 &&
+            isRoutineMode && isLastInList
 
-                    selectedMeter = effectiveMeters.first()
-                } else {
-                    selectedMeter =
-                        effectiveMeters[
-                            (index + 1) % effectiveMeters.size
-                        ]
-
-                    snackbarHostState.showSnackbar(
-                        "Vnos shranjen"
-                    )
-                }
+        val message: String = if (effectiveMeters.isNotEmpty() && index >= 0) {
+            if (routineFinished) {
+                selectedMeter = effectiveMeters.first()
+                activeRoutine?.name?.let { "Rutina \"$it\" opravljena!" } ?: "Rutina opravljena!"
             } else {
-                snackbarHostState.showSnackbar(
-                    "Vnos shranjen"
-                )
+                selectedMeter = effectiveMeters[(index + 1) % effectiveMeters.size]
+                "Vnos shranjen"
             }
+        } else {
+            "Vnos shranjen"
+        }
 
+        if (routineFinished) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        } else {
             valueFocusRequester.requestFocus()
-            listState.animateScrollToItem(0)
+            keyboard?.show()
+        }
+
+        scope.launch {
+            runCatching { listState.scrollToItem(0) }
+        }
+
+        scope.launch {
+            // prejšnje sporočilo zapremo, da se ob hitrem vpisovanju ne nabirajo v vrsto
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -395,14 +398,14 @@ fun MeterEntryScreen(
                 )
             )
         },
-        snackbarHost = {
-            SnackbarHost(snackbarHostState)
-        }
     ) { padding ->
+        // Vsebina se ob odprti tipkovnici skrči nad njo (skrajša se seznam zadnjih vnosov).
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -524,6 +527,15 @@ fun MeterEntryScreen(
             )
         }
     }
+
+    // Sporočila na vrhu zaslona (spodaj bi jih zakrila tipkovnica)
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(top = 64.dp)
+    )
 }
 }
 

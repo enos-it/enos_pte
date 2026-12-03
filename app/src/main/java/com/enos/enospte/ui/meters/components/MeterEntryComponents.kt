@@ -36,6 +36,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -266,56 +273,71 @@ fun MeterInputSection(
         }
     }
 
-    OutlinedTextField(
-        value = valueText,
-        onValueChange = onValueChange,
-        label = {
-            Text("Vrednost")
-        },
-        singleLine = true,
-        isError = valueError != null,
-        supportingText = {
-            if (valueError != null) {
-                Text(
-                    text = valueError,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Text(
-                    when (selectedMeter.decimals) {
-                        0 -> "Celo število"
-                        1 -> "Največ 1 decimalka (npr. 1234.5)"
-                        else -> "Največ ${selectedMeter.decimals} decimalki (npr. 1234.${"5".repeat(selectedMeter.decimals)})"
-                    }
-                )
-            }
-        },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Decimal,
-            imeAction = ImeAction.Done
-        ),
-        keyboardActions = KeyboardActions(
-            onDone = {
-                onSave()
-            }
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-    )
+    // Kurzor na koncu, ko se vrednost nastavi samodejno (predizpolnitev ob menjavi števca).
+    var fieldValue by remember { mutableStateOf(TextFieldValue(valueText, TextRange(valueText.length))) }
+    val shownValue = if (fieldValue.text == valueText) {
+        fieldValue
+    } else {
+        TextFieldValue(valueText, TextRange(valueText.length))
+    }
 
-    Button(
-        onClick = onSave,
+    // Gumb Shrani desno od polja Vrednost – tako ostane viden nad tipkovnico.
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        enabled = !isSaving && isValueValid
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            if (isSaving) {
-                "Shranjujem…"
-            } else {
-                "Shrani"
-            }
+        OutlinedTextField(
+            value = shownValue,
+            onValueChange = {
+                fieldValue = it
+                onValueChange(it.text)
+            },
+            label = {
+                Text("Vrednost")
+            },
+            singleLine = true,
+            isError = valueError != null,
+            supportingText = {
+                if (valueError != null) {
+                    Text(
+                        text = valueError,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    Text(
+                        when (selectedMeter.decimals) {
+                            0 -> "Celo število"
+                            1 -> "Največ 1 decimalka (npr. 1234.5)"
+                            else -> "Največ ${selectedMeter.decimals} decimalki (npr. 1234.${"5".repeat(selectedMeter.decimals)})"
+                        }
+                    )
+                }
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    onSave()
+                }
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester)
         )
+
+        Button(
+            onClick = onSave,
+            enabled = !isSaving && isValueValid,
+            // poravnano s poljem (oznaka polja je nad robom okvirja)
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .height(56.dp)
+        ) {
+            Text(if (isSaving) "Shranjujem…" else "Shrani")
+        }
     }
 }
 
