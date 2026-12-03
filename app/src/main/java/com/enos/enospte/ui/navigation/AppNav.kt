@@ -15,6 +15,9 @@ import com.enos.enospte.session.SessionViewModel
 import com.enos.enospte.ui.admin.AdminHistoryRoute
 import com.enos.enospte.ui.admin.AdminWoodchipsScreen
 import com.enos.enospte.ui.admin.AdminHomeScreen
+import com.enos.enospte.ui.admin.AdminHistoryMenuScreen
+import com.enos.enospte.ui.admin.AdminSettingsMenuScreen
+import com.enos.enospte.ui.admin.AdminContainerTaresScreen
 import com.enos.enospte.ui.admin.AdminUsersScreen
 import com.enos.enospte.ui.login.LoginScreen
 import com.enos.enospte.ui.dashboard.DashboardScreen
@@ -22,6 +25,11 @@ import com.enos.enospte.ui.woodchips.DeliveryFormScreen
 import com.enos.enospte.ui.woodchips.SamplingScreen
 import com.enos.enospte.ui.woodchips.DryWeighingScreen
 import com.enos.enospte.ui.woodchips.WoodchipStore
+import com.enos.enospte.ui.inspection.AdminInspectionsScreen
+import com.enos.enospte.ui.inspection.InspectionFormScreen
+import com.enos.enospte.ui.inspection.InspectionHomeScreen
+import com.enos.enospte.ui.inspection.InspectionOrderScreen
+import com.enos.enospte.ui.inspection.InspectionStore
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +62,8 @@ fun AppNav(sessionVm: SessionViewModel) {
     val chipStore = remember(context) { WoodchipStore(context) }
     var editingDeliveryId by remember { mutableStateOf<String?>(null) }
     var addWeighingOnOpen by remember { mutableStateOf(false) }
+    val inspectionStore = remember(context) { InspectionStore(context) }
+    var openInspectionId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(session.isLoggedIn, session.role) {
         val target = when {
@@ -95,6 +105,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 enteredBy = enteredBy,
                 onMeters = { nav.navigate(Routes.METER_ENTRY) },
                 onWoodchips = { nav.navigate(Routes.WOODCHIPS) },
+                onInspection = { nav.navigate(Routes.INSPECTION) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onLogout = { sessionVm.logout() }
             )
@@ -150,6 +161,59 @@ fun AppNav(sessionVm: SessionViewModel) {
             com.enos.enospte.ui.woodchips.WoodchipsHistoryScreen(store = chipStore, onBack = { nav.popBackStack() }, onEdit = { id -> editingDeliveryId = id; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) }, onDryWeighing = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_DRY) }, enteredBy = session.enteredBy.orEmpty())
         }
 
+        composable(Routes.INSPECTION) {
+            val userId = session.userId
+            if (!session.isLoggedIn || session.role != UserRole.USER || userId.isNullOrBlank()) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            InspectionHomeScreen(
+                store = inspectionStore,
+                userId = userId,
+                user = session.enteredBy.orEmpty(),
+                onOpen = { id -> openInspectionId = id; nav.navigate(Routes.INSPECTION_FORM) },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.INSPECTION_FORM) {
+            if (!session.isLoggedIn || session.role != UserRole.USER) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() })
+        }
+
+        composable(Routes.INSPECTION_ORDER) {
+            val userId = session.userId
+            if (!session.isLoggedIn || session.role != UserRole.USER || userId.isNullOrBlank()) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            InspectionOrderScreen(store = inspectionStore, userId = userId, onBack = { nav.popBackStack() })
+        }
+
+        composable(Routes.ADMIN_INSPECTIONS) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminInspectionsScreen(
+                store = inspectionStore,
+                onOpen = { id -> openInspectionId = id; nav.navigate(Routes.ADMIN_INSPECTION_FORM) },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.ADMIN_INSPECTION_FORM) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            // Admin lahko ureja ali izbriše katerikoli obhod.
+            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy ?: "Admin", isAdmin = true, onBack = { nav.popBackStack() })
+        }
+
         metersGraph(
             navController = nav,
             sessionProvider = { latestSession.value },
@@ -176,11 +240,44 @@ fun AppNav(sessionVm: SessionViewModel) {
             AdminHomeScreen(
                 enteredBy = enteredBy,
                 onUsers = { nav.navigate(Routes.ADMIN_USERS) },
-                onHistory = { nav.navigate(Routes.ADMIN_HISTORY) },
-                onWoodchips = { nav.navigate(Routes.ADMIN_WOODCHIPS) },
-                onInitialReadings = { nav.navigate(Routes.ADMIN_INITIAL_READINGS) },
+                onHistory = { nav.navigate(Routes.ADMIN_HISTORY_MENU) },
+                onSettings = { nav.navigate(Routes.ADMIN_SETTINGS_MENU) },
                 onLogout = { sessionVm.logout() }
             )
+        }
+
+        composable(Routes.ADMIN_HISTORY_MENU) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminHistoryMenuScreen(
+                onMeters = { nav.navigate(Routes.ADMIN_HISTORY) },
+                onWoodchips = { nav.navigate(Routes.ADMIN_WOODCHIPS) },
+                onInspections = { nav.navigate(Routes.ADMIN_INSPECTIONS) },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.ADMIN_SETTINGS_MENU) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminSettingsMenuScreen(
+                enteredBy = session.enteredBy ?: "Admin",
+                onInitialReadings = { nav.navigate(Routes.ADMIN_INITIAL_READINGS) },
+                onContainerTares = { nav.navigate(Routes.ADMIN_CONTAINER_TARES) },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.ADMIN_CONTAINER_TARES) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminContainerTaresScreen(store = chipStore, onBack = { nav.popBackStack() })
         }
 
         composable(Routes.ADMIN_INITIAL_READINGS) {
@@ -292,7 +389,8 @@ fun AppNav(sessionVm: SessionViewModel) {
                 onBack = { nav.popBackStack() },
                 onMeterOrder = { routineId ->
                     nav.navigate(Routes.meterOrder(routineId))
-                }
+                },
+                onInspectionOrder = { nav.navigate(Routes.INSPECTION_ORDER) }
             )
             }
         }

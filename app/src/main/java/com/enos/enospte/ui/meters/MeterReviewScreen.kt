@@ -3,6 +3,7 @@ package com.enos.enospte.ui.meters
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -112,50 +113,50 @@ fun MeterReviewScreen(
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Nazaj")
                         }
-                    }
-                )
-            },
-            bottomBar = {
-                Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Button(
-                        enabled = unsent.isNotEmpty() && !isSending,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            isSending = true
-                            scope.launch {
-                                val result = vm.sendToServer(enteredBy)
-                                isSending = false
-                                result.fold(
-                                    onSuccess = { r ->
-                                        val skipped = r.skippedMeterIds
-                                            .map { id -> meterById[id]?.displayName ?: id }
-                                        snackbarHostState.showSnackbar(
-                                            buildString {
-                                                append("Poslano na strežnik: ${r.sent}.")
-                                                if (skipped.isNotEmpty()) {
-                                                    append(" Strežnik še ne pozna: ${skipped.joinToString(", ")}")
+                    },
+                    actions = {
+                        // Pošiljanje desno od naslova – na dnu ga je zakrivala tipkovnica / navigacija.
+                        Button(
+                            enabled = unsent.isNotEmpty() && !isSending,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(end = 8.dp),
+                            onClick = {
+                                isSending = true
+                                scope.launch {
+                                    val result = vm.sendToServer(enteredBy)
+                                    isSending = false
+                                    result.fold(
+                                        onSuccess = { r ->
+                                            val skipped = r.skippedMeterIds
+                                                .map { id -> meterById[id]?.displayName ?: id }
+                                            snackbarHostState.showSnackbar(
+                                                buildString {
+                                                    append("Poslano na strežnik: ${r.sent}.")
+                                                    if (skipped.isNotEmpty()) {
+                                                        append(" Strežnik še ne pozna: ${skipped.joinToString(", ")}")
+                                                    }
                                                 }
-                                            }
-                                        )
-                                    },
-                                    onFailure = { e ->
-                                        snackbarHostState.showSnackbar("Pošiljanje ni uspelo. ${e.message.orEmpty()}")
-                                    }
-                                )
+                                            )
+                                        },
+                                        onFailure = { e ->
+                                            snackbarHostState.showSnackbar("Pošiljanje ni uspelo. ${e.message.orEmpty()}")
+                                        }
+                                    )
+                                }
+                            }
+                        ) {
+                            if (isSending) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pošiljam")
+                            } else {
+                                Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pošlji (${unsent.size})")
                             }
                         }
-                    ) {
-                        if (isSending) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Pošiljam …")
-                        } else {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Pošlji na strežnik (${unsent.size})")
-                        }
                     }
-                }
+                )
             }
         ) { padding ->
             Column(

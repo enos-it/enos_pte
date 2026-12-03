@@ -12,8 +12,9 @@ Aplikacija ENOS PTE je namenjena popisu števcev na lokacijah **Jesenice** in **
 4. [Pregled popisa in pošiljanje na strežnik](#4-pregled-popisa-in-pošiljanje-na-strežnik)
 5. [Nastavitve – PIN in rutine](#5-nastavitve--pin-in-rutine)
 6. [Sekanci](#6-sekanci)
-7. [Administracija](#7-administracija)
-8. [Pogoste težave](#8-pogoste-težave)
+7. [Obhod biomasne kotlovnice](#7-obhod-biomasne-kotlovnice)
+8. [Administracija](#8-administracija)
+9. [Pogoste težave](#9-pogoste-težave)
 
 ---
 
@@ -35,7 +36,8 @@ Po prijavi se odpre glavni meni z izbiro:
 |---|---|
 | **ŠTEVCI** | Vpis in pregled odčitkov |
 | **SEKANCI** | Dostave, vzorčenje in zgodovina |
-| **NASTAVITVE** | Sprememba PIN-a in rutine |
+| **OBHOD** | Obhod biomasne kotlovnice |
+| **NASTAVITVE** | Sprememba PIN-a, rutine in vrstni red obhoda |
 
 Spodaj je ime prijavljenega uporabnika in gumb **Odjava**. Ob koncu dela se vedno odjavi.
 
@@ -90,7 +92,7 @@ Odčitki se **ne pošljejo samodejno**. Ko končaš popis (npr. ob koncu izmene)
 3. Preglej vrednosti. Za popravek **tapni odčitek**:
    - vpiši pravilno vrednost in pritisni **Shrani**, ali
    - pritisni **Izbriši** in potrdi – odčitek se izbriše in se ne pošlje.
-4. Pritisni **Pošlji na strežnik (N)**.
+4. Pritisni **Pošlji (N)** – gumb je desno zgoraj, ob naslovu.
 
 Pomembno:
 
@@ -150,14 +152,14 @@ Pri vsaki aktivni dostavi piše, kaj še manjka: *Čaka izhodno težo*, *Čaka v
 
 1. Pritisni **NOVA DOSTAVA**.
 2. Vnesi:
-   - **Evidenčna številka** (oblika npr. `26-11-22`),
+   - **Evidenčna številka** – aplikacija jo predlaga sama v obliki **mesec-leto-zaporedna** (npr. `1-27-15`). Mesec in leto sta iz današnjega datuma, zaporedna številka se nadaljuje od zadnje vnesene dostave (tudi ob novem mesecu ali letu, npr. `12-26-14` → `1-27-15`). Številko lahko ročno popraviš in naslednja se nadaljuje od nje – tako jo npr. ob začetku kurilne sezone ponastaviš na 1 (`1-27-1` → naslednja `1-27-2`).
    - **Dobavitelj**,
-   - **Registrska tablica**.
+   - **Registrska tablica** – vpisuješ samo črke in številke, aplikacija sama doda pomišljaje in velike črke v obliki `XX-YY-YYY` (npr. `KR-AB-123`; prva dva znaka sta črki).
 3. Pri **Tehtanje 1** vnesi:
    - **ID tehtanja**,
-   - **Datum in ura prihoda** (oblika `DD.MM.LLLL UU:MM`),
-   - **Vhodna teža (kg)**,
-   - **Izhodna teža (kg)** – lahko tudi kasneje.
+   - **Datum in ura prihoda** – tapni polje, izberi datum v koledarju in nato uro,
+   - **Vhodna teža (kg)** – 4 ali 5 mest (1000–99999 kg),
+   - **Izhodna teža (kg)** – lahko tudi kasneje; 4 ali 5 mest in nižja od vhodne teže.
 4. Če tovornjak pripelje **več prikolic**, za vsako pritisni **DODAJ TEHTANJE (PRIKOLICA)** in vnesi njeno tehtanje.
 5. Pritisni **SHRANI DOSTAVO**.
 
@@ -174,7 +176,7 @@ Vzorčenje je možno že po prvem stehtanem tehtanju.
 1. Pri dostavi pritisni **Vzorčenje**.
 2. Izberi **prost komplet posod** (vsak komplet ima 3 posode; zasedeni so označeni).
 3. Vnesi **mokre teže** vseh treh posod v gramih – **teža vključuje posodo**.
-4. Vnesi **začetek sušenja** (`DD.MM.LLLL UU:MM`).
+4. Izberi **začetek sušenja** (tapni polje → koledar → ura).
 5. Pritisni **SHRANI VZORČENJE**.
 
 ### 6.4 Suho tehtanje
@@ -182,14 +184,12 @@ Vzorčenje je možno že po prvem stehtanem tehtanju.
 Suho tehtanje je možno, ko so vnesene **izhodne teže vseh tehtanj** dostave.
 
 1. Pri dostavi pritisni **Suho tehtanje**.
-2. Za vsako posodo vnesi:
-   - **suho težo s posodo (g)**,
-   - **taro prazne posode (g)** – shrani se tudi za naslednje dostave.
-3. Vnesi **datum in uro suhega tehtanja** (ne sme biti pred začetkom sušenja).
+2. Za vsako posodo vnesi **suho težo s posodo (g)**. Teže praznih posod (tare) ima aplikacija shranjene – nastavlja jih administrator.
+3. Izberi **datum in uro suhega tehtanja** (tapni polje → koledar → ura; ne sme biti pred začetkom sušenja).
 4. Aplikacija sproti izračuna **vlago** vsake posode in **povprečno vlago** treh vzorcev.
-5. Pritisni **ZAKLJUČI SUHO TEHTANJE**. Dostava se premakne v **ZGODOVINA DOSTAV**.
+5. Pritisni **ZAKLJUČI SUHO TEHTANJE**. Dostava se premakne v **ZGODOVINA DOSTAV** in si zapomni tare, s katerimi je bila izračunana (kasnejša sprememba tar je ne spremeni).
 
-Veljati mora: mokra teža ≥ suha teža > tara > 0.
+Veljati mora: mokra teža ≥ suha teža > teža prazne posode.
 
 ### 6.5 Zgodovina, popravki in brisanje
 
@@ -200,46 +200,95 @@ Veljati mora: mokra teža ≥ suha teža > tara > 0.
 
 ---
 
-## 7. Administracija
+## 7. Obhod biomasne kotlovnice
 
-### 7.1 Prijava administratorja
+Obhod se opravi vsak dan v dnevni izmeni. V glavnem meniju izberi **OBHOD**.
+
+### 7.1 Začetek in nadaljevanje
+
+- **ZAČNI OBHOD** začne nov obhod (datum, ura in uporabnik se zapišejo sami).
+- Če je bil danes obhod že opravljen, aplikacija opozori, kdo in kdaj ga je opravil – nov obhod lahko vseeno začneš.
+- Vsak odgovor se shrani takoj. Če obhod prekineš (zapreš aplikacijo, se odjaviš), ga kasneje nadaljuješ z **NADALJUJ**. Nedokončan obhod lahko tudi **zavržeš**.
+- Obhod je vezan na uporabnika, ki ga je začel – drug uporabnik ga ne more nadaljevati ali popravljati (lahko ga samo pogleda).
+
+### 7.2 Izpolnjevanje
+
+- Na zaslonu je cel seznam, razdeljen po prostorih (**KONTROLNA SOBA**, **SILOS**, **KOTLOVNICA**). Sestavljene postavke (npr. hidravlika štokerja) imajo podtočke.
+- Pri vsaki točki pritisni **✔** (OK) ali **✖** (ni OK). Odgovor lahko kadarkoli zamenjaš.
+- Pri **✖** se odpre polje **Komentar (neobvezno)**.
+- Zgoraj desno je napredek (npr. *18 / 27*).
+- Ko so odgovorjene vse točke, pritisni **ZAKLJUČI OBHOD**. Prikaže se povzetek: *vse OK* ali seznam napak s komentarji.
+
+### 7.3 Zgodovina in popravki
+
+- Pod gumbom je **Zgodovina obhodov** (datum, uporabnik, *Vse OK* / *Napak: N*). Obhod odpreš z dotikom.
+- Svoj zaključen obhod lahko še popraviš ali izbrišeš (**Izbriši obhod** na dnu obhoda), dokler ni poslan na strežnik (pošiljanje bo dodano kasneje). Popravki se shranijo sproti.
+- Izbrisan obhod izgine iz zgodovine, admin pa ga še vidi.
+
+### 7.4 Vrstni red obhoda
+
+- **NASTAVITVE → Vrstni red obhoda**: s puščicama gor/dol uredi vrstni red postavk, kot hodiš po kotlovnici, in pritisni **Shrani**.
+- Postavk ni mogoče izpustiti – obhod vedno zajame vse. Sestavljene postavke se premikajo skupaj s podtočkami.
+- **Privzeti vrstni red** vrne vrstni red, kot je na papirnem obrazcu.
+
+---
+
+## 8. Administracija
+
+### 8.1 Prijava administratorja
 
 Na prijavnem zaslonu **5-krat hitro tapni logotip ENOS** (v približno 2 sekundah). Za kratek čas se prikaže **Admin prijava** – tapni jo in vnesi admin PIN.
 
-### 7.2 Admin meni
+### 8.2 Admin meni
 
 | Gumb | Namen |
 |---|---|
 | **UPORABNIKI** | Dodajanje in brisanje uporabnikov, sprememba PIN-ov (tudi svojega) |
-| **ZGODOVINA** | Pregled vseh vpisov in dogodkov |
-| **SEKANCI** | Zgodovina vseh dostav in statistika dobaviteljev |
-| **NASLOV STREŽNIKA** | Naslov strežnika, na katerega se pošiljajo odčitki |
+| **ZGODOVINA** | Podmeni **ŠTEVCI** (vpisi in dogodki), **SEKANCI** (dostave in statistika) in **OBHODI** |
+| **NASTAVITVE** | Podmeni **NASLOV STREŽNIKA**, **ZAČETNA STANJA (TEST)** in **TEŽE POSOD ZA SEKANCE** |
 
-### 7.3 Uporabniki
+### 8.3 Uporabniki
 
 - **Dodaj uporabnika**: vnesi ime, ID uporabnika (npr. `MIHA` ali `MIHA_1`) in začetni PIN.
 - **Spremeni PIN** pri uporabniku nastavi nov PIN.
 - **Izbriši uporabnika** – njegova zgodovina vpisov ostane shranjena.
 
-### 7.4 Zgodovina (aktivnost)
+### 8.4 Zgodovina → Števci
 
 - Zavihki **Vpisi**, **Dogodki**, **Sekanci**.
 - Filtri po obdobju (**Danes**, **7 dni**, **Vse**), uporabniku, lokaciji in iskanje.
 - Tap na vpis prikaže podrobnosti (čas, uporabnik, lokacija, števec, vrednost).
 - **Izbriši vse** izbriše vse vnose na napravi – uporabljaj samo, če res veš, kaj delaš.
 
-### 7.5 Sekanci (admin)
+### 8.5 Zgodovina → Sekanci
 
 - **ZGODOVINA**: vse dostave (aktivne, zaključene, izbrisane), iskanje po številki, dobavitelju, registraciji ali ID tehtanja, razvrščanje in obdobje.
 - **STATISTIKA**: po dobaviteljih – število dostav, skupna masa, min./maks./povprečna in tehtana povprečna vlaga.
 
-### 7.6 Naslov strežnika
+### 8.6 Zgodovina → Obhodi
+
+- Vsi obhodi (tudi nedokončani in tisti, ki so jih uporabniki izbrisali) z datumom, uporabnikom in rezultatom.
+- Admin lahko **popravi** ali **izbriše** katerikoli obhod (tudi poslanega – popravljen se ob naslednjem pošiljanju ponovno pošlje). Pri obhodu je zapisano, kdo ga je nazadnje popravil.
+- Obhod, ki ga je izbrisal uporabnik, lahko admin **obnovi** ali **izbriše dokončno**.
+
+### 8.7 Nastavitve → Naslov strežnika
 
 Pritisni **NASLOV STREŽNIKA**, vpiši naslov in **Shrani**. **Privzeto** vrne tovarniški naslov (`http://192.168.7.16:5077/`). Naslov spreminjaj samo po navodilu informatikov.
 
+### 8.8 Nastavitve → Začetna stanja (test)
+
+Za testiranje: **Naloži začetna stanja** zapiše vrednosti vseh števcev dnevnega poročila kot neposlane odčitke uporabnika „Uvoz“. Pregledaš, popraviš ali izbrišeš jih enako kot pri Pregledu popisa in jih pošlješ z **Pošlji**. Gumb za nalaganje je viden samo, ko ni neposlanih uvoženih odčitkov.
+
+### 8.9 Nastavitve → Teže posod za sekance
+
+- Tara prazne posode v gramih za posode **1–12** (4 kompleti po 3 posode). Pod vsakim poljem je napisana privzeta vrednost.
+- Vnesi tehtano taro in pritisni **SHRANI**. Prazno polje (ali enaka vrednost kot privzeta) pomeni privzeto vrednost.
+- Tare so vidne samo tukaj; strojnik jih pri suhem tehtanju ne vidi in ne vnaša.
+- Spremembe veljajo za **nova** suha tehtanja; zaključene dostave obdržijo tare, s katerimi so bile izračunane.
+
 ---
 
-## 8. Pogoste težave
+## 9. Pogoste težave
 
 | Težava | Rešitev |
 |---|---|
@@ -248,5 +297,5 @@ Pritisni **NASLOV STREŽNIKA**, vpiši naslov in **Shrani**. **Privzeto** vrne t
 | *»Izbrana rutina … ne vsebuje nobenega števca«* | Rutina je prazna za to lokacijo – v Nastavitvah jo uredi ali pri Prikaz izberi **Vsi števci**. |
 | Pri vpisu se pojavi *Preveri vrednost* | Preveri odčitek. Če je pravilen (zamenjan števec, ustavljena naprava), izberi **SHRANI VSEENO**. |
 | Pozabljen PIN | Administrator ga nastavi v **UPORABNIKI → Spremeni PIN**. |
-| Suhega tehtanja ni mogoče zaključiti | Najprej vnesi izhodne teže vseh tehtanj in preveri, da velja mokra ≥ suha > tara. |
+| Suhega tehtanja ni mogoče zaključiti | Najprej vnesi izhodne teže vseh tehtanj in preveri, da velja mokra ≥ suha > teža prazne posode. |
 | Nova tablica / začetek uporabe | Pred pravo uporabo počisti testne podatke: *Nastavitve telefona → Aplikacije → ENOS PTE → Shramba → Počisti podatke*. S tem se ponastavijo tudi PIN-i in rutine. |

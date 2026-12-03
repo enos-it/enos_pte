@@ -49,7 +49,7 @@ fun WoodchipsHistoryScreen(store: WoodchipStore, onBack: () -> Unit, onEdit: (St
                             Text("${d.supplier} · ${d.plate}")
                             Text((if (d.weighings.size > 1) "Tehtanj: ${d.weighings.size} · " else "") + "ID: ${d.weighingIdsText} · ${d.arrivedAt}", style = MaterialTheme.typography.bodySmall)
                             Text("Neto: ${d.netKg?.let { String.format(Locale("sl", "SI"), "%.2f", it) } ?: "—"} kg", fontWeight = FontWeight.SemiBold)
-                            Text("Vlaga: ${store.moisture(d)?.average()?.let { String.format(Locale("sl", "SI"), "%.2f %%", it) } ?: "Manjkajo tare"}")
+                            Text("Vlaga: ${store.moisture(d)?.average()?.let { String.format(Locale("sl", "SI"), "%.2f %%", it) } ?: "—"}")
                             TextButton(onClick = { onDryWeighing(d.uid) }) { Text("Uredi suho tehtanje") }
                             if (d.changes.isNotEmpty()) {
                                 HorizontalDivider()

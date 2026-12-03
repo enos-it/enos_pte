@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
@@ -30,7 +31,7 @@ fun EnosTopLogo() {
 }
 
 @Composable
-fun DashboardScreen(enteredBy: String, onMeters: () -> Unit, onWoodchips: () -> Unit, onSettings: () -> Unit, onLogout: () -> Unit) {
+fun DashboardScreen(enteredBy: String, onMeters: () -> Unit, onWoodchips: () -> Unit, onInspection: () -> Unit, onSettings: () -> Unit, onLogout: () -> Unit) {
     EnosBackground {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -43,6 +44,8 @@ fun DashboardScreen(enteredBy: String, onMeters: () -> Unit, onWoodchips: () -> 
                 DashboardItem("ŠTEVCI", "Vpis in pregled odčitkov", { Icon(Icons.Default.Speed, null) }, onMeters)
                 Spacer(Modifier.height(12.dp))
                 DashboardItem("SEKANCI", "Dostave, vzorčenje in zgodovina", { Icon(Icons.Default.Forest, null) }, onWoodchips)
+                Spacer(Modifier.height(12.dp))
+                DashboardItem("OBHOD", "Obhod biomasne kotlovnice", { Icon(Icons.Default.CheckCircle, null) }, onInspection)
                 Spacer(Modifier.height(12.dp))
                 DashboardItem("NASTAVITVE", "Osebne nastavitve in rutine", { Icon(Icons.Default.Settings, null) }, onSettings)
             }

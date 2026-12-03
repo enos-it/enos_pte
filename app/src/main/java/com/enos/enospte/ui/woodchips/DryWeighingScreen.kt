@@ -27,7 +27,8 @@ fun DryWeighingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: Stri
     val delivery = remember(deliveryId) { store.all().firstOrNull { it.uid == deliveryId } }
     val set = delivery?.sampleSet
     val dry = remember(deliveryId) { mutableStateListOf(*(0..2).map { delivery?.dryWeights?.getOrNull(it).orEmpty() }.toTypedArray()) }
-    val tares = remember(deliveryId) { mutableStateListOf(*(0..2).map { i -> set?.let { store.containerTare((it - 1) * 3 + i + 1) }.orEmpty() }.toTypedArray()) }
+    // Tare nastavlja admin (NASTAVITVE → TEŽE POSOD ZA SEKANCE). Zaključena dostava obdrži svoje tare.
+    val tares = remember(deliveryId) { delivery?.let { store.taresFor(it) }.orEmpty().let { t -> (0..2).map { t.getOrNull(it).orEmpty() } } }
     var driedAt by remember(deliveryId) { mutableStateOf(delivery?.driedAt?.ifBlank { store.nowText() } ?: store.nowText()) }
     var error by remember { mutableStateOf("") }
     val wet = (0..2).map { delivery?.wetWeights?.getOrNull(it)?.replace(',', '.')?.toDoubleOrNull() }
@@ -52,7 +53,7 @@ fun DryWeighingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: Stri
                     Text("${delivery.supplier} · komplet $set · posode ${(set - 1) * 3 + 1}–${set * 3}")
                     Text("Začetek sušenja: ${delivery.dryingStartedAt}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Suho tehtanje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Vnesi maso posode s suhimi sekanci. Tare praznih posod vnesi po dejanskem tehtanju; shranijo se tudi za prihodnje dostave.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Vnesi maso posode s suhimi sekanci.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     (0..2).forEach { i ->
                         val number = (set - 1) * 3 + i + 1
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -61,18 +62,15 @@ fun DryWeighingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: Stri
                                 Text("Mokra teža: ${delivery.wetWeights[i]} g")
                                 OutlinedTextField(value = dry[i], onValueChange = { dry[i] = it }, label = { Text("Suha teža s posodo (g)") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(value = tares[i], onValueChange = { tares[i] = it }, label = { Text("Tara prazne posode (g)") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Text("Vlaga: ${moisture[i]?.let { String.format(Locale("sl", "SI"), "%.2f %%", it) } ?: "—"}", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    OutlinedTextField(value = driedAt, onValueChange = { driedAt = it }, label = { Text("Datum in ura suhega tehtanja") },
-                        supportingText = { Text("DD.MM.LLLL UU:MM") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    DateTimePickerField(value = driedAt, onValueChange = { driedAt = it }, label = "Datum in ura suhega tehtanja")
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             Text("Povprečna vlaga treh vzorcev")
-                            Text(if (moisture.all { it != null }) String.format(Locale("sl", "SI"), "%.2f %%", moisture.filterNotNull().average()) else "Čaka veljavne teže in tare",
+                            Text(if (moisture.all { it != null }) String.format(Locale("sl", "SI"), "%.2f %%", moisture.filterNotNull().average()) else "Čaka veljavne teže",
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -82,7 +80,7 @@ fun DryWeighingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: Stri
                         val startedDate = runCatching { LocalDateTime.parse(delivery.dryingStartedAt.trim(), fmt) }.getOrNull()
                         error = when {
                             delivery.netKg == null -> "Najprej dopolni izhodne teže vseh tehtanj tovornjaka."
-                            moisture.any { it == null } -> "Preveri vse tri suhe teže in tare. Velja: mokra ≥ suha > tara > 0."
+                            moisture.any { it == null } -> "Preveri vse tri suhe teže. Suha teža mora biti večja od teže prazne posode in manjša ali enaka mokri."
                             parsedDate == null -> "Preveri datum in uro suhega tehtanja."
                             startedDate == null -> "Začetek sušenja ni veljaven. Popravi ga pri vzorčenju."
                             parsedDate.isBefore(startedDate) -> "Suho tehtanje ne more biti pred začetkom sušenja."
@@ -90,8 +88,7 @@ fun DryWeighingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: Stri
                         }
                         if (error.isEmpty()) {
                             runCatching {
-                                store.saveContainerTares((0..2).associate { i -> ((set - 1) * 3 + i + 1) to tares[i] })
-                                store.save(delivery.copy(dryWeights = dry.toList(), driedAt = driedAt.trim(), driedBy = enteredBy, updatedBy = enteredBy))
+                                store.save(delivery.copy(dryWeights = dry.toList(), driedAt = driedAt.trim(), driedBy = enteredBy, updatedBy = enteredBy, containerTares = tares))
                             }.onSuccess { onBack() }.onFailure { error = "Shranjevanje ni uspelo: ${it.message}" }
                         }
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {

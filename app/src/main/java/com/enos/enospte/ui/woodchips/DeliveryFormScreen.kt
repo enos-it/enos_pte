@@ -79,12 +79,12 @@ fun DeliveryFormScreen(
                 ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
                     OutlinedTextField(value = supplier, onValueChange = {}, readOnly = true, label = { Text("Dobavitelj") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor())
                     ExposedDropdownMenu(expanded = supplierExpanded, onDismissRequest = { supplierExpanded = false }) {
-                        listOf("GAJ LES", "ERŽEN", "MEGALES").forEach { option ->
+                        listOf("GAJ LES", "ERŽEN", "MEGALES", "TISA").forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = { supplier = option; supplierExpanded = false })
                         }
                     }
                 }
-                OutlinedTextField(value = plate, onValueChange = { plate = it.uppercase(Locale.ROOT) }, label = { Text("Registrska tablica") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                PlateField(value = plate, onValueChange = { plate = it })
                 if (suggestions.isNotEmpty()) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Column { suggestions.forEach { suggestion ->
@@ -100,9 +100,16 @@ fun DeliveryFormScreen(
                         if (index > 0) TextButton(onClick = { pendingRemove = index }) { Text("Odstrani", color = MaterialTheme.colorScheme.error) }
                     }
                     OutlinedTextField(value = w.weighingId, onValueChange = { weighings[index] = w.copy(weighingId = it) }, label = { Text("ID tehtanja") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(value = w.arrivedAt, onValueChange = { weighings[index] = w.copy(arrivedAt = it) }, label = { Text("Datum in ura prihoda") }, singleLine = true, modifier = Modifier.fillMaxWidth(), supportingText = { Text("Oblika: DD.MM.LLLL UU:MM") })
-                    OutlinedTextField(value = w.grossKg, onValueChange = { weighings[index] = w.copy(grossKg = it) }, label = { Text("Vhodna teža (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    OutlinedTextField(value = w.tareKg, onValueChange = { weighings[index] = w.copy(tareKg = it) }, label = { Text("Izhodna teža (kg) — lahko kasneje") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    DateTimePickerField(value = w.arrivedAt, onValueChange = { weighings[index] = w.copy(arrivedAt = it) }, label = "Datum in ura prihoda")
+                    val grossValue = w.grossKg.replace(',', '.').toDoubleOrNull()
+                    val tareValue = w.tareKg.replace(',', '.').toDoubleOrNull()
+                    val grossBad = w.grossKg.isNotBlank() && (grossValue == null || !isTruckWeightInRange(grossValue))
+                    val tareBad = w.tareKg.isNotBlank() && (tareValue == null || !isTruckWeightInRange(tareValue) ||
+                        (grossValue != null && tareValue >= grossValue))
+                    OutlinedTextField(value = w.grossKg, onValueChange = { weighings[index] = w.copy(grossKg = it) }, label = { Text("Vhodna teža (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = grossBad, supportingText = if (grossBad) { { Text("4 ali 5 mest (1000–99999 kg)") } } else null)
+                    OutlinedTextField(value = w.tareKg, onValueChange = { weighings[index] = w.copy(tareKg = it) }, label = { Text("Izhodna teža (kg) — lahko kasneje") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = tareBad, supportingText = if (tareBad) { { Text(if (tareValue != null && grossValue != null && tareValue >= grossValue) "Izhodna teža mora biti nižja od vhodne" else "4 ali 5 mest (1000–99999 kg)") } } else null)
                     if (multiple) {
                         Text("Neto: ${w.netKg?.let(::kg) ?: "čaka izhodno tehtanje"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -129,7 +136,7 @@ fun DeliveryFormScreen(
                 }
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 Button(onClick = {
-                    error = validate(store, existing?.uid, number, plate, weighings)
+                    error = validate(store, existing?.uid, number, plate, weighings, existing?.plate)
                     if (error.isEmpty()) {
                         runCatching {
                             store.save(ChipDelivery(
@@ -139,7 +146,8 @@ fun DeliveryFormScreen(
                                 createdBy = existing?.createdBy ?: enteredBy, updatedBy = enteredBy,
                                 sampleSet = existing?.sampleSet, wetWeights = existing?.wetWeights ?: emptyList(),
                                 dryingStartedAt = existing?.dryingStartedAt.orEmpty(), sampledBy = existing?.sampledBy.orEmpty(),
-                                dryWeights = existing?.dryWeights ?: emptyList(), driedAt = existing?.driedAt.orEmpty(), driedBy = existing?.driedBy.orEmpty()
+                                dryWeights = existing?.dryWeights ?: emptyList(), driedAt = existing?.driedAt.orEmpty(), driedBy = existing?.driedBy.orEmpty(),
+                                containerTares = existing?.containerTares ?: emptyList()
                             ))
                         }.onSuccess { onBack() }.onFailure { error = "Shranjevanje ni uspelo: ${it.message}" }
                     }
@@ -152,9 +160,12 @@ fun DeliveryFormScreen(
     }
 }
 
-private fun validate(store: WoodchipStore, uid: String?, number: String, plate: String, weighings: List<ChipWeighing>): String {
-    if (!Regex("\\d{2}-\\d{1,2}-\\d+").matches(number.trim())) return "Preveri obliko evidenčne številke (npr. 26-11-22)."
+private fun validate(store: WoodchipStore, uid: String?, number: String, plate: String, weighings: List<ChipWeighing>, originalPlate: String? = null): String {
+    val parts = Regex("^(\\d{1,2})-(\\d{2})-(\\d+)$").matchEntire(number.trim())
+    if (parts == null || parts.groupValues[1].toInt() !in 1..12) return "Preveri obliko evidenčne številke: mesec-leto-zaporedna (npr. 1-27-15)."
     if (plate.isBlank()) return "Vnesi registrsko tablico."
+    // Obliko preverimo pri novih tablicah; obstoječa (starejša) tablica, ki je ne spreminjaš, ostane.
+    if (plate.trim() != originalPlate?.trim() && !PLATE_PATTERN.matches(plate.trim())) return "Preveri registrsko tablico: oblika XX-YY-YYY (npr. KR-AB-123)."
     if (weighings.isEmpty()) return "Dodaj vsaj eno tehtanje."
     val multiple = weighings.size > 1
     weighings.forEachIndexed { index, w ->
@@ -165,7 +176,10 @@ private fun validate(store: WoodchipStore, uid: String?, number: String, plate: 
             w.weighingId.isBlank() -> "vnesi ID tehtanja."
             w.arrivedAt.isBlank() -> "vnesi datum in uro."
             gross == null || gross <= 0 -> "vnesi veljavno vhodno težo."
-            w.tareKg.isNotBlank() && (tare == null || tare < 0 || tare > gross) -> "preveri izhodno težo."
+            !isTruckWeightInRange(gross) -> "vhodna teža mora imeti 4 ali 5 mest (1000–99999 kg)."
+            w.tareKg.isNotBlank() && (tare == null || tare < 0) -> "preveri izhodno težo."
+            tare != null && !isTruckWeightInRange(tare) -> "izhodna teža mora imeti 4 ali 5 mest (1000–99999 kg)."
+            tare != null && tare >= gross -> "izhodna teža mora biti nižja od vhodne."
             store.weighingIdInUse(w.weighingId, uid) -> "ID tehtanja ${w.weighingId.trim()} že obstaja."
             else -> null
         }

@@ -57,10 +57,8 @@ fun SamplingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: String,
                                 label = { Text("Posoda ${chosenSet * 3 - 2 + i} · mokra teža (g)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
-                        OutlinedTextField(value = startedAt, onValueChange = { startedAt = it },
-                            label = { Text("Začetek sušenja (datum in ura)") }, supportingText = { Text("DD.MM.LLLL UU:MM") },
-                            singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Text("Teže vključujejo posodo. Tare posod se vnesejo pri suhem tehtanju.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        DateTimePickerField(value = startedAt, onValueChange = { startedAt = it }, label = "Začetek sušenja (datum in ura)")
+                        Text("Teže vključujejo posodo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                         Button(onClick = {
                             val parsed = weights.map { it.replace(',', '.').toDoubleOrNull() }
@@ -74,7 +72,8 @@ fun SamplingScreen(store: WoodchipStore, deliveryId: String?, enteredBy: String,
                                 runCatching { store.save(delivery.copy(sampleSet = chosenSet, wetWeights = weights.toList(), dryingStartedAt = startedAt.trim(), sampledBy = enteredBy, updatedBy = enteredBy,
                                     dryWeights = if (delivery.sampleSet == chosenSet && delivery.wetWeights == weights.toList() && delivery.dryingStartedAt == startedAt.trim()) delivery.dryWeights else emptyList(),
                                     driedAt = if (delivery.sampleSet == chosenSet && delivery.wetWeights == weights.toList() && delivery.dryingStartedAt == startedAt.trim()) delivery.driedAt else "",
-                                    driedBy = if (delivery.sampleSet == chosenSet && delivery.wetWeights == weights.toList() && delivery.dryingStartedAt == startedAt.trim()) delivery.driedBy else "")) }
+                                    driedBy = if (delivery.sampleSet == chosenSet && delivery.wetWeights == weights.toList() && delivery.dryingStartedAt == startedAt.trim()) delivery.driedBy else "",
+                                    containerTares = if (delivery.sampleSet == chosenSet && delivery.wetWeights == weights.toList() && delivery.dryingStartedAt == startedAt.trim()) delivery.containerTares else emptyList())) }
                                     .onSuccess { onBack() }.onFailure { error = "Shranjevanje ni uspelo: ${it.message}" }
                             }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp)) {

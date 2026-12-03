@@ -38,6 +38,8 @@ data class ChipDelivery(
     val dryWeights: List<String> = emptyList(),
     val driedAt: String = "",
     val driedBy: String = "",
+    /** Tare treh posod (g), s katerimi je bilo zaključeno suho tehtanje – kasnejše spremembe tar je ne spremenijo. */
+    val containerTares: List<String> = emptyList(),
     val changes: List<ChipChange> = emptyList(),
     val deletedAt: String = "",
     val deletedBy: String = ""
@@ -64,11 +66,46 @@ data class ChipDelivery(
     val isFinished: Boolean get() = dryingComplete && !weighingPending
 }
 
+/** Privzete tare praznih posod (g), stanje 03. 12. 2026. */
+val DEFAULT_CONTAINER_TARES: Map<Int, String> = mapOf(
+    1 to "282", 2 to "280,8", 3 to "281", 4 to "282,4", 5 to "281,6", 6 to "282,7",
+    7 to "282", 8 to "282,1", 9 to "283", 10 to "282", 11 to "546,8", 12 to "544,6"
+)
+
 data class ChipChange(val at: String, val user: String, val action: String, val details: String = "")
 
 /** Local shared device data; separate from per-user settings and meter database. */
 class WoodchipStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("enos_woodchips_v2", Context.MODE_PRIVATE)
+
+    init {
+        migrateNumberFormat()
+        snapshotTaresOfFinishedDeliveries()
+    }
+
+    /**
+     * Enkratna nadgradnja: zaključene dostave brez shranjenih tar dobijo trenutne tare posod,
+     * da se jim vlaga ne spremeni, ko admin kasneje spremeni tare.
+     */
+    private fun snapshotTaresOfFinishedDeliveries() {
+        if (prefs.getBoolean("container_tares_snapshot_v1", false)) return
+        runCatching {
+            val items = all()
+            var changed = false
+            val updated = items.map { d ->
+                val set = d.sampleSet
+                if (d.dryingComplete && d.containerTares.size != 3 && set != null) {
+                    val tares = (0..2).map { containerTare((set - 1) * 3 + it + 1) }
+                    if (tares.all { it.isNotBlank() }) {
+                        changed = true
+                        d.copy(containerTares = tares)
+                    } else d
+                } else d
+            }
+            if (changed) persist(updated)
+            prefs.edit().putBoolean("container_tares_snapshot_v1", true).apply()
+        }
+    }
 
     fun all(): List<ChipDelivery> = runCatching {
         val array = JSONArray(prefs.getString("deliveries", "[]"))
@@ -84,6 +121,7 @@ class WoodchipStore(context: Context) {
                 dryingStartedAt = o.optString("dryingStartedAt"), sampledBy = o.optString("sampledBy"),
                 dryWeights = o.optJSONArray("dryWeights")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 driedAt = o.optString("driedAt"), driedBy = o.optString("driedBy"),
+                containerTares = o.optJSONArray("containerTares")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 deletedAt = o.optString("deletedAt"), deletedBy = o.optString("deletedBy"),
                 changes = o.optJSONArray("changes")?.let { a ->
                     (0 until a.length()).map { i ->
@@ -209,6 +247,7 @@ class WoodchipStore(context: Context) {
                 if (d.sampleSet != null) put("sampleSet", d.sampleSet)
                 put("wetWeights", JSONArray(d.wetWeights)); put("dryingStartedAt", d.dryingStartedAt); put("sampledBy", d.sampledBy)
                 put("dryWeights", JSONArray(d.dryWeights)); put("driedAt", d.driedAt); put("driedBy", d.driedBy)
+                put("containerTares", JSONArray(d.containerTares))
                 put("changes", JSONArray().apply {
                     d.changes.forEach { change ->
                         put(JSONObject().apply {
@@ -264,37 +303,77 @@ class WoodchipStore(context: Context) {
     }
 
     /**
-     * Keep the month/year of the last recorded delivery (including manual changes).
-     * A deleted, not-yet-exit-weighed delivery doesn't take up a sequence number.
-     * Don't fill gaps behind later still-reserved deliveries.
+     * Evidenčna številka v obliki mesec-leto-zaporedna (npr. 1-27-15).
+     * Mesec in leto sta iz današnjega datuma (ob novem mesecu/letu se zamenjata sama).
+     * Zaporedna številka se nadaljuje od ZADNJE vnesene dostave (ne od najvišje), zato
+     * ročna sprememba velja naprej: 11-26-22 → ročno 11-26-40 → naslednja 11-26-41;
+     * ponastavitev (npr. ob začetku kurilne sezone) 1-27-240 → ročno 1-27-1 → naslednja 1-27-2.
+     * Izbrisana dostava brez izhodne teže ne zasede številke.
      */
     fun nextNumber(date: LocalDate = LocalDate.now()): String {
-        val items = all()
-        val pattern = Regex("^(\\d{2})-(\\d{1,2})-(\\d+)$")
-        val lastParts = items.lastOrNull()?.number?.let { pattern.matchEntire(it.trim()) }
-        val year = lastParts?.groupValues?.get(1)?.toIntOrNull() ?: date.year % 100
-        val month = lastParts?.groupValues?.get(2)?.toIntOrNull() ?: date.monthValue
-        val lastSequence = lastParts?.groupValues?.get(3)?.toIntOrNull() ?: 1
-        val highestReserved = items.asSequence()
-            .filter(::identifiersReserved)
-            .mapNotNull { pattern.matchEntire(it.number.trim()) }
-            .filter { it.groupValues[1].toInt() == year && it.groupValues[2].toInt() == month }
-            .map { it.groupValues[3].toInt() }
-            .maxOrNull()
+        val items = all() // vrstni red = vrstni red vnosa (nove dostave se dodajo na konec)
+        val lastReserved = items.lastOrNull(::identifiersReserved)?.let { sequenceOf(it.number) }
+        val lastSequence = items.lastOrNull()?.let { sequenceOf(it.number) }
         val next = when {
-            highestReserved != null -> highestReserved + 1
-            lastParts != null -> lastSequence // all entries in this month are deleted before exit weighing
+            lastReserved != null -> lastReserved + 1
+            lastSequence != null -> lastSequence // vse dostave izbrisane pred izhodnim tehtanjem
             else -> 1
         }
-        return "$year-$month-$next"
+        return "${date.monthValue}-${date.year % 100}-$next"
+    }
+
+    /** Zaporedna številka je vedno zadnji del (velja za staro in novo obliko). */
+    private fun sequenceOf(number: String): Int? =
+        Regex("^\\d{1,2}-\\d{1,2}-(\\d+)$").matchEntire(number.trim())?.groupValues?.get(1)?.toIntOrNull()
+
+    /**
+     * Enkratna nadgradnja: stara oblika leto-mesec-zaporedna (npr. 26-11-22) → mesec-leto-zaporedna (11-26-22).
+     * Stara oblika se prepozna po tem, da je prvi del leto (> 12).
+     */
+    private fun migrateNumberFormat() {
+        if (prefs.getBoolean("number_format_month_year_v1", false)) return
+        runCatching {
+            val old = Regex("^(\\d{2})-(\\d{1,2})-(\\d+)$")
+            val at = nowText()
+            var changed = false
+            val updated = all().map { d ->
+                val m = old.matchEntire(d.number.trim())
+                val year = m?.groupValues?.get(1)?.toIntOrNull()
+                val month = m?.groupValues?.get(2)?.toIntOrNull()
+                if (m != null && year != null && month != null && year > 12 && month in 1..12) {
+                    changed = true
+                    val newNumber = "$month-$year-${m.groupValues[3]}"
+                    d.copy(
+                        number = newNumber,
+                        changes = d.changes + ChipChange(at, "Sistem", "Nova oblika evidenčne številke", "${d.number} → $newNumber")
+                    )
+                } else d
+            }
+            if (changed) persist(updated)
+            prefs.edit().putBoolean("number_format_month_year_v1", true).apply()
+        }
     }
 
     /** A set stays occupied until the dry-weighing stage releases it (v4). */
     fun occupiedSampleSets(excludingUid: String? = null): Set<Int> =
         all().filter { it.uid != excludingUid && !it.isDeleted && !it.dryingComplete }.mapNotNull { it.sampleSet }.toSet()
 
-    /** Measured empty-container mass in grams. Missing tare is never silently assumed. */
-    fun containerTare(number: Int): String = prefs.getString("container_tare_$number", "").orEmpty()
+    /** Nastavljena tara posode (g); če je admin ni nastavil, privzeta vrednost. */
+    fun containerTare(number: Int): String =
+        prefs.getString("container_tare_$number", null)?.takeIf { it.isNotBlank() }
+            ?: DEFAULT_CONTAINER_TARES[number].orEmpty()
+
+    /** Ponastavi taro posode na privzeto vrednost. */
+    fun resetContainerTare(number: Int) {
+        check(prefs.edit().remove("container_tare_$number").commit()) { "Shranjevanje tar ni uspelo" }
+    }
+
+    /** Tare posod, ki veljajo za dostavo: shranjene ob zaključku ali trenutne nastavitve. */
+    fun taresFor(delivery: ChipDelivery): List<String> {
+        if (delivery.containerTares.size == 3) return delivery.containerTares
+        val set = delivery.sampleSet ?: return emptyList()
+        return (0..2).map { containerTare((set - 1) * 3 + it + 1) }
+    }
 
     fun saveContainerTares(values: Map<Int, String>) {
         val editor = prefs.edit()
@@ -308,11 +387,12 @@ class WoodchipStore(context: Context) {
     }
 
     fun moisture(delivery: ChipDelivery): List<Double>? {
-        val set = delivery.sampleSet ?: return null
+        delivery.sampleSet ?: return null
         if (!delivery.dryingComplete || delivery.wetWeights.size != 3) return null
+        val tares = taresFor(delivery)
+        if (tares.size != 3) return null
         return (0..2).map { index ->
-            val number = (set - 1) * 3 + index + 1
-            val tare = containerTare(number).replace(',', '.').toDoubleOrNull() ?: return null
+            val tare = tares[index].replace(',', '.').toDoubleOrNull() ?: return null
             val wet = delivery.wetWeights[index].replace(',', '.').toDoubleOrNull() ?: return null
             val dry = delivery.dryWeights[index].replace(',', '.').toDoubleOrNull() ?: return null
             if (tare <= 0.0 || dry <= tare || wet < dry) return null

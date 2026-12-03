@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
@@ -42,7 +43,8 @@ fun SettingsScreen(
     isAdmin: Boolean,
     showRoutineSettings: Boolean = true,
     onBack: () -> Unit,
-    onMeterOrder: (String) -> Unit = {}
+    onMeterOrder: (String) -> Unit = {},
+    onInspectionOrder: (() -> Unit)? = null
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var newPin by rememberSaveable(showPinDialog) { mutableStateOf("") }
@@ -126,6 +128,15 @@ fun SettingsScreen(
                     title = "Rutine",
                     subtitle = "Dodaj in uredi auto-next rutine.",
                     onClick = { showRoutines = !showRoutines }
+                )
+            }
+
+            if (onInspectionOrder != null) {
+                SettingsItem(
+                    icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
+                    title = "Vrstni red obhoda",
+                    subtitle = "Vrstni red postavk pri obhodu biomasne kotlovnice.",
+                    onClick = onInspectionOrder
                 )
             }
 
