@@ -4,6 +4,7 @@ object Routes {
     const val LOGIN = "login"
     const val METER_ENTRY = "meter_entry"
     const val METER_REVIEW = "meter_review"
+    const val ADMIN_INITIAL_READINGS = "admin_initial_readings"
     const val DASHBOARD = "dashboard"
     const val WOODCHIPS = "woodchips"
     const val WOODCHIPS_NEW = "woodchips_new"

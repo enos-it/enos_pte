@@ -32,6 +32,17 @@ import com.enos.enospte.ui.woodchips.WoodchipsPlaceholderScreen
 import com.enos.enospte.ui.meters.metersGraph
 import com.enos.enospte.ui.settings.SettingsScreen
 import com.enos.enospte.viewmodel.MainViewModel
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.enos.enospte.data.source.TestInitialReadings
+import com.enos.enospte.ui.meters.MeterReviewScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppNav(sessionVm: SessionViewModel) {
@@ -167,7 +178,47 @@ fun AppNav(sessionVm: SessionViewModel) {
                 onUsers = { nav.navigate(Routes.ADMIN_USERS) },
                 onHistory = { nav.navigate(Routes.ADMIN_HISTORY) },
                 onWoodchips = { nav.navigate(Routes.ADMIN_WOODCHIPS) },
+                onInitialReadings = { nav.navigate(Routes.ADMIN_INITIAL_READINGS) },
                 onLogout = { sessionVm.logout() }
+            )
+        }
+
+        composable(Routes.ADMIN_INITIAL_READINGS) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            val adminName = session.enteredBy ?: "Admin"
+            val scope = rememberCoroutineScope()
+            var isLoading by remember { mutableStateOf(false) }
+
+            MeterReviewScreen(
+                enteredBy = TestInitialReadings.ENTERED_BY,
+                onBack = { nav.popBackStack() },
+                vm = mainVm,
+                title = "Začetna stanja (test)",
+                emptyContent = {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "Naloži vrednosti ${TestInitialReadings.values.size} števcev " +
+                                "(test). Pred pošiljanjem jih lahko pregledaš, popraviš ali izbrišeš.",
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            enabled = !isLoading,
+                            onClick = {
+                                isLoading = true
+                                scope.launch {
+                                    mainVm.importTestInitialReadings(adminName)
+                                    isLoading = false
+                                }
+                            }
+                        ) { Text(if (isLoading) "Nalagam …" else "Naloži začetna stanja") }
+                    }
+                }
             )
         }
 

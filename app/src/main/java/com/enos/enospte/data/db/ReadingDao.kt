@@ -15,6 +15,9 @@ interface ReadingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(reading: ReadingEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(readings: List<ReadingEntity>)
+
     @Query("DELETE FROM readings WHERE id = :id")
     suspend fun deleteById(id: String)
 

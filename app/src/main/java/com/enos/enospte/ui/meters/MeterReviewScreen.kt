@@ -69,7 +69,10 @@ import java.math.RoundingMode
 fun MeterReviewScreen(
     enteredBy: String,
     onBack: () -> Unit,
-    vm: MainViewModel
+    vm: MainViewModel,
+    title: String = "Pregled popisa",
+    /** Vsebina, prikazana, ko ni neposlanih odčitkov (npr. gumb za nalaganje začetnih stanj). */
+    emptyContent: (@Composable () -> Unit)? = null
 ) {
     val unsent by remember(enteredBy) { vm.unsentReadings(enteredBy) }
         .collectAsState(initial = emptyList())
@@ -103,7 +106,7 @@ fun MeterReviewScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("Pregled popisa") },
+                    title = { Text(title) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -174,7 +177,16 @@ fun MeterReviewScreen(
                     }
                 }
 
-                if (groupsForSite.isEmpty()) {
+                if (unsent.isEmpty() && emptyContent != null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        emptyContent()
+                    }
+                } else if (groupsForSite.isEmpty()) {
                     Box(
                         Modifier
                             .fillMaxSize()

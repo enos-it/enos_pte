@@ -10,6 +10,7 @@ import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.repository.ActivityLogRepository
 import com.enos.enospte.data.repository.ReadingRepository
 import com.enos.enospte.data.repository.SendResult
+import com.enos.enospte.data.source.TestInitialReadings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +56,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- strežnik ----
 
     fun unsentCount(enteredBy: String): Flow<Int> = readingRepo.unsentCount(enteredBy)
+
+    /** Testna začetna stanja vseh števcev (admin). */
+    suspend fun importTestInitialReadings(actorName: String): Int =
+        readingRepo.importInitialReadings(
+            values = TestInitialReadings.values,
+            enteredBy = TestInitialReadings.ENTERED_BY,
+            actorName = actorName
+        )
 
     fun unsentReadings(enteredBy: String): Flow<List<Reading>> = readingRepo.unsentReadings(enteredBy)
 

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.People
@@ -54,6 +55,7 @@ fun AdminHomeScreen(
     onUsers: () -> Unit,
     onHistory: () -> Unit,
     onWoodchips: () -> Unit,
+    onInitialReadings: () -> Unit,
     onLogout: () -> Unit
 ) {
     val settingsVm: SettingsViewModel = viewModel()
@@ -112,6 +114,8 @@ fun AdminHomeScreen(
                 DashboardItem("SEKANCI", "Zgodovina dostav in statistika dobaviteljev", { Icon(Icons.Default.Forest, null) }, onWoodchips)
                 Spacer(Modifier.height(12.dp))
                 DashboardItem("NASLOV STREŽNIKA", serverUrl, { Icon(Icons.Default.Dns, null) }) { showServerDialog = true }
+                Spacer(Modifier.height(12.dp))
+                DashboardItem("ZAČETNA STANJA (TEST)", "Vrednosti vseh števcev za pregled in pošiljanje v bazo", { Icon(Icons.Default.PlaylistAdd, null) }, onInitialReadings)
                 Spacer(Modifier.height(12.dp))
             }
 

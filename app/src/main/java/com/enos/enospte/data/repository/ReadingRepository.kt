@@ -125,6 +125,42 @@ class ReadingRepository(
         )
     }
 
+    /**
+     * Zapiše začetna stanja števcev kot neposlane odčitke (za pregled in pošiljanje).
+     * Vrne število zapisanih odčitkov. Števci, ki jih ni v katalogu, se preskočijo.
+     */
+    suspend fun importInitialReadings(
+        values: Map<String, Double>,
+        enteredBy: String,
+        actorName: String
+    ): Int = withContext(Dispatchers.IO) {
+        val known = MeterCatalog.getMeters().map { it.id }.toSet()
+        val now = System.currentTimeMillis()
+        val entities = values
+            .filterKeys { it in known }
+            .map { (meterId, value) ->
+                ReadingEntity(
+                    id = UUID.randomUUID().toString(),
+                    meterId = meterId,
+                    value = value,
+                    timestampMs = now,
+                    enteredBy = enteredBy
+                )
+            }
+        dao.upsertAll(entities)
+        activityDao.insert(
+            ActivityLogEntity(
+                id = UUID.randomUUID().toString(),
+                timestampMs = now,
+                userId = actorName,
+                userName = actorName,
+                type = ActivityEventType.READINGS_IMPORTED,
+                message = "Imported ${entities.size} initial readings as $enteredBy"
+            )
+        )
+        entities.size
+    }
+
     // ---- strežnik (SQL baza informatikov) ----
 
     /**
