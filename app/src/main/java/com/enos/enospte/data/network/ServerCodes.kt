@@ -59,6 +59,7 @@ object ServerCodes {
         "bela_spte_toplota" to ServerMeterCode(2, 1, 0, 14), // Toplotni Števec
         "bela_spte_zagoni" to ServerMeterCode(2, 1, 0, 15), // Zagoni
         "bela_spte_ure" to ServerMeterCode(2, 1, 0, 16), // Ure Delovanja
+        "bela_spte_elektrika" to ServerMeterCode(2, 1, 0, 93), // Elektrika - SPTE Bela (ST-035)
         "bela_spte_moč" to ServerMeterCode(2, 1, 0, 17), // Moč Trenutno
         "bela_spte_tempvoda" to ServerMeterCode(2, 1, 0, 18), // Voda Temperatura
         "bela_spte_tempolje" to ServerMeterCode(2, 1, 0, 19), // Olje Temperatura
