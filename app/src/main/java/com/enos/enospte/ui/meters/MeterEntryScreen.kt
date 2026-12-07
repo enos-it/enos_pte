@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enos.enospte.data.datastore.MeterRoutineConfig
 import com.enos.enospte.data.datastore.MeterRoutineStorage
+import com.enos.enospte.data.datastore.MeterEntryPosition
 import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.source.MeterCatalog
@@ -82,6 +83,9 @@ fun MeterEntryScreen(
 
     val baseMeters = remember { MeterCatalog.getMeters() }
     val routineStorage = remember { MeterRoutineStorage(context) }
+    // Kje je uporabnik danes ostal pri popisu – ob ponovnem odprtju nadaljuje tam.
+    val positionStore = remember { MeterEntryPosition(context) }
+    val resumePosition = remember(userId) { positionStore.load(userId) }
 
     val routineConfig by routineStorage.observeConfig(userId)
         .collectAsState(initial = MeterRoutineConfig())
@@ -105,8 +109,14 @@ fun MeterEntryScreen(
     }
 
     var selectedSite by remember {
-        mutableStateOf(sites.firstOrNull().orEmpty())
+        mutableStateOf(
+            resumePosition?.site?.takeIf { it in sites }
+                ?: sites.firstOrNull().orEmpty()
+        )
     }
+
+    // Števec, na katerega se vrnemo, ko se rutina naloži (nato se pobriše).
+    var pendingResumeMeterId by remember { mutableStateOf(resumePosition?.meterId) }
 
     val routinesForSelectedSite = remember(
         routines,
@@ -166,13 +176,21 @@ fun MeterEntryScreen(
 
     var selectedMeter by remember {
         mutableStateOf(
-            effectiveMeters.firstOrNull()
+            effectiveMeters.firstOrNull { it.id == pendingResumeMeterId }
+                ?: effectiveMeters.firstOrNull()
                 ?: metersForSite.firstOrNull()
                 ?: baseMeters.first()
         )
     }
 
     LaunchedEffect(effectiveMeters, metersForSite, baseMeters) {
+        val resumeMeter = pendingResumeMeterId?.let { id -> effectiveMeters.firstOrNull { it.id == id } }
+        if (resumeMeter != null) {
+            selectedMeter = resumeMeter
+            pendingResumeMeterId = null
+            return@LaunchedEffect
+        }
+
         val fallback = effectiveMeters.firstOrNull()
             ?: metersForSite.firstOrNull()
             ?: baseMeters.firstOrNull()
@@ -182,6 +200,12 @@ fun MeterEntryScreen(
             effectiveMeters.none { it.id == selectedMeter.id }
         ) {
             selectedMeter = fallback
+        }
+    }
+
+    LaunchedEffect(selectedSite, selectedMeter.id) {
+        if (pendingResumeMeterId == null) {
+            positionStore.save(userId, selectedSite, selectedMeter.id)
         }
     }
 
@@ -239,8 +263,12 @@ fun MeterEntryScreen(
     var meterExpanded by remember { mutableStateOf(false) }
     var routineExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedMeter.id) {
-        val last = lastValueByMeter[selectedMeter.id]
+    // Ključ vključuje tudi zadnjo vrednost: odčitki se iz baze naložijo z zamikom,
+    // zato se polje izpolni tudi, če je bil števec izbran, preden so bili naloženi.
+    val lastValueForSelected = lastValueByMeter[selectedMeter.id]
+
+    LaunchedEffect(selectedMeter.id, lastValueForSelected) {
+        val last = lastValueForSelected
 
         if (!valueDirty) {
             valueText = if (last != null) {
@@ -309,6 +337,8 @@ fun MeterEntryScreen(
             overriddenWarning = overriddenWarning,
             site = selectedMeter.site
         )
+
+        pendingResumeMeterId = null
 
         val index = effectiveMeters.indexOfFirst {
             it.id == selectedMeter.id
@@ -426,6 +456,7 @@ fun MeterEntryScreen(
                 },
                 onSiteSelected = { site ->
                     selectedSite = site
+                    pendingResumeMeterId = null
                     valueDirty = false
                 },
                 onAllMetersSelected = {
@@ -494,6 +525,7 @@ fun MeterEntryScreen(
                         meterExpanded = it
                     },
                     onMeterSelected = { meter ->
+                        pendingResumeMeterId = null
                         selectedMeter = meter
                         meterExpanded = false
                         valueDirty = false

@@ -41,13 +41,13 @@ fun DashboardScreen(enteredBy: String, onMeters: () -> Unit, onWoodchips: () -> 
                 Spacer(Modifier.height(28.dp))
                 Text("Pozdravljen, $enteredBy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(30.dp))
-                DashboardItem("ŠTEVCI", "Vpis in pregled odčitkov", { Icon(Icons.Default.Speed, null) }, onMeters)
+                DashboardItem("ŠTEVCI", "Vpis, pregled in pošiljanje odčitkov", { Icon(Icons.Default.Speed, null) }, onMeters)
                 Spacer(Modifier.height(12.dp))
-                DashboardItem("SEKANCI", "Dostave, vzorčenje in zgodovina", { Icon(Icons.Default.Forest, null) }, onWoodchips)
+                DashboardItem("SEKANCI", "Dostave, vzorčenje, suho tehtanje in zgodovina", { Icon(Icons.Default.Forest, null) }, onWoodchips)
                 Spacer(Modifier.height(12.dp))
-                DashboardItem("OBHOD", "Obhod biomasne kotlovnice", { Icon(Icons.Default.CheckCircle, null) }, onInspection)
+                DashboardItem("OBHOD", "Obhod biomasne kotlovnice in zgodovina obhodov", { Icon(Icons.Default.CheckCircle, null) }, onInspection)
                 Spacer(Modifier.height(12.dp))
-                DashboardItem("NASTAVITVE", "Osebne nastavitve in rutine", { Icon(Icons.Default.Settings, null) }, onSettings)
+                DashboardItem("NASTAVITVE", "PIN, rutine števcev in vrstni red obhoda", { Icon(Icons.Default.Settings, null) }, onSettings)
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

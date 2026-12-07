@@ -126,7 +126,7 @@ fun SettingsScreen(
                 SettingsItem(
                     icon = { Icon(Icons.Default.List, contentDescription = null) },
                     title = "Rutine",
-                    subtitle = "Dodaj in uredi auto-next rutine.",
+                    subtitle = "Izbor in vrstni red števcev pri vpisu (samodejni prehod na naslednji števec).",
                     onClick = { showRoutines = !showRoutines }
                 )
             }
@@ -160,7 +160,7 @@ fun SettingsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("Rutine", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Dodaj in uredi auto-next rutine.",
+                                    "Dodaj, uredi ali izbriši rutine števcev.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

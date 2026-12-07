@@ -34,10 +34,10 @@ Po prijavi se odpre glavni meni z izbiro:
 
 | Gumb | Namen |
 |---|---|
-| **ŠTEVCI** | Vpis in pregled odčitkov |
-| **SEKANCI** | Dostave, vzorčenje in zgodovina |
-| **OBHOD** | Obhod biomasne kotlovnice |
-| **NASTAVITVE** | Sprememba PIN-a, rutine in vrstni red obhoda |
+| **ŠTEVCI** | Vpis, pregled in pošiljanje odčitkov |
+| **SEKANCI** | Dostave, vzorčenje, suho tehtanje in zgodovina |
+| **OBHOD** | Obhod biomasne kotlovnice in zgodovina obhodov |
+| **NASTAVITVE** | PIN, rutine števcev in vrstni red obhoda |
 
 Spodaj je ime prijavljenega uporabnika in gumb **Odjava**. Ob koncu dela se vedno odjavi.
 
@@ -64,6 +64,8 @@ Ko so danes vpisani vsi števci iz rutine, se prikaže **»✅ Današnja rutina 
 4. Pritisni **Shrani**. Izpiše se **»Vnos shranjen«**.
 
 Po shranjevanju aplikacija **sama preskoči na naslednji števec** (v rutini v nastavljenem vrstnem redu). Ko vpišeš zadnji števec rutine, se izpiše **»Rutina … opravljena!«**.
+
+Če popis prekineš (greš nazaj v meni, zakleneš telefon, obrneš zaslon), se ob vrnitvi v **VPIS ŠTEVCEV** odpre **isti števec in lokacija**, kjer si ostal. To velja za isti dan – naslednji dan se popis začne na začetku rutine.
 
 ### 3.3 Opozorilo »Preveri vrednost«
 
@@ -123,8 +125,8 @@ Rutina je tvoj seznam števcev v vrstnem redu, po katerem hodiš pri popisu. Pri
 
 1. V razdelku **Rutine** pritisni **+ Dodaj** in vpiši ime rutine (npr. *Jutranji obhod Bela*).
 2. Pri rutini pritisni **Uredi**.
-3. Spodaj (**2) Dodaj/odstrani števce**) izberi lokacijo in označi števce. Pomagaš si z iskanjem (**Išči števec**) ter gumboma **Izberi vse** / **Odstrani vse** pri skupini.
-4. Zgoraj (**1) Rutina, po kateri gre auto-next**) uredi vrstni red s puščicama gor/dol.
+3. Spodaj (**2) Dodaj/odstrani števce**) izberi lokacijo in označi števce. Pomagaš si z iskanjem (**Išči števec**) ter gumboma **Izberi vse** / **Odstrani vse** pri skupini. Med iskanjem se zgornji seznam rutine skrči, da iskalnik ostane nad tipkovnico.
+4. Zgoraj (**1) Rutina – vrstni red števcev pri vpisu**) uredi vrstni red s puščicama gor/dol.
 5. Pritisni **Shrani**.
 
 **Uporaba rutine**
@@ -244,8 +246,8 @@ Na prijavnem zaslonu **5-krat hitro tapni logotip ENOS** (v približno 2 sekunda
 | Gumb | Namen |
 |---|---|
 | **UPORABNIKI** | Dodajanje in brisanje uporabnikov, sprememba PIN-ov (tudi svojega) |
-| **ZGODOVINA** | Podmeni **ŠTEVCI** (vpisi in dogodki), **SEKANCI** (dostave in statistika) in **OBHODI** |
-| **NASTAVITVE** | Podmeni **NASLOV STREŽNIKA**, **ZAČETNA STANJA (TEST)** in **TEŽE POSOD ZA SEKANCE** |
+| **ZGODOVINA** | Podmeni **DOGODKI**, **ŠTEVCI** (vpisi odčitkov), **SEKANCI** (dostave in statistika) in **OBHODI** |
+| **NASTAVITVE** | Podmeni **NASLOV STREŽNIKA**, **ZAČETNA STANJA (TEST)**, **TEŽE POSOD ZA SEKANCE** in **PONASTAVITEV** |
 
 ### 8.3 Uporabniki
 
@@ -253,12 +255,13 @@ Na prijavnem zaslonu **5-krat hitro tapni logotip ENOS** (v približno 2 sekunda
 - **Spremeni PIN** pri uporabniku nastavi nov PIN.
 - **Izbriši uporabnika** – njegova zgodovina vpisov ostane shranjena.
 
-### 8.4 Zgodovina → Števci
+### 8.4 Zgodovina → Dogodki in Zgodovina → Števci
 
-- Zavihki **Vpisi**, **Dogodki**, **Sekanci**.
-- Filtri po obdobju (**Danes**, **7 dni**, **Vse**), uporabniku, lokaciji in iskanje.
+- **DOGODKI**: prijave, spremembe PIN-ov, rutin in nastavitev, opozorila »Shrani vseeno«, izbrisi podatkov in drugi administrativni dogodki.
+- **ŠTEVCI**: vpisi odčitkov.
+- Na obeh zaslonih so filtri po obdobju (**Danes**, **7 dni**, **Vse**), uporabniku, lokaciji in iskanje.
 - Tap na vpis prikaže podrobnosti (čas, uporabnik, lokacija, števec, vrednost).
-- **Izbriši vse** izbriše vse vnose na napravi – uporabljaj samo, če res veš, kaj delaš.
+- **Izbriši vse** (samo pri ŠTEVCI) izbriše vse vnose na napravi – uporabljaj samo, če res veš, kaj delaš.
 
 ### 8.5 Zgodovina → Sekanci
 
@@ -285,6 +288,24 @@ Za testiranje: **Naloži začetna stanja** zapiše vrednosti vseh števcev dnevn
 - Vnesi tehtano taro in pritisni **SHRANI**. Prazno polje (ali enaka vrednost kot privzeta) pomeni privzeto vrednost.
 - Tare so vidne samo tukaj; strojnik jih pri suhem tehtanju ne vidi in ne vnaša.
 - Spremembe veljajo za **nova** suha tehtanja; zaključene dostave obdržijo tare, s katerimi so bile izračunane.
+
+### 8.10 Nastavitve → Ponastavitev
+
+Brisanje podatkov na **tej napravi** (podatkov, ki so že na strežniku, to ne briše). Pri vsaki možnosti je napisano, koliko podatkov je na napravi.
+
+**1) Izbriši izbrane podatke** – označi, kaj želiš izbrisati, in pritisni **IZBRIŠI IZBRANO**:
+
+| Možnost | Kaj se izbriše |
+|---|---|
+| **Odčitki števcev** | vsi odčitki; če kateri še niso poslani, je to izpisano z rdečo |
+| **Dostave sekancev** | vse dostave, vzorčenja in zgodovina (evidenčna številka nato začne pri 1) |
+| **Obhodi biomasne kotlovnice** | vsi obhodi, tudi nedokončani |
+| **Dnevnik dogodkov** | zgodovina prijav, vpisov, opozoril in sprememb |
+| **Predpomnilnik** | začasne datoteke (varno) |
+
+Uporabniki, PIN-i, rutine, vrstni red obhoda, naslov strežnika in teže posod **ostanejo**. Pred brisanjem se pokaže seznam, kaj bo izbrisano, in opozorilo, če so med odčitki neposlani. Izbris se zabeleži v dnevnik.
+
+**2) Ponastavi aplikacijo** – izbriše **vse** (tudi uporabnike, PIN-e, rutine, naslov strežnika in teže posod), enako kot *Počisti shrambo* v nastavitvah Androida. Potrditi je treba dvakrat. Aplikacija se zapre; ob naslednjem zagonu je kot na novo nameščena.
 
 ---
 

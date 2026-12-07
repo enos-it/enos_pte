@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.runtime.*
@@ -38,6 +40,9 @@ private enum class TimeFilter(val label: String) {
     DAYS_7("7 dni")
 }
 
+/** Kaj prikazuje zaslon: ZGODOVINA → ŠTEVCI (vpisi) ali ZGODOVINA → DOGODKI. */
+enum class AdminHistoryMode { READINGS, EVENTS }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AdminHistoryScreen(
@@ -46,7 +51,8 @@ fun AdminHistoryScreen(
     meters: List<Meter>,
     chipDeliveries: List<ChipDelivery>,
     onBack: () -> Unit,
-    onDeleteAll: () -> Unit
+    onDeleteAll: () -> Unit,
+    mode: AdminHistoryMode = AdminHistoryMode.READINGS
 ) {
     val meterById = remember(meters) { meters.associateBy { it.id } }
 
@@ -69,7 +75,8 @@ fun AdminHistoryScreen(
     var siteExpanded by remember { mutableStateOf(false) }
 
     // --- Tabs ---
-    var tab by remember { mutableIntStateOf(0) } // 0=Vpisi, 1=Dogodki, 2=Sekanci
+    // 0 = Vpisi (ZGODOVINA → ŠTEVCI), 1 = Dogodki (ZGODOVINA → DOGODKI). Sekanci imajo svoj zaslon.
+    val tab = if (mode == AdminHistoryMode.EVENTS) 1 else 0
 
     // --- filtering helpers ---
     fun timeOk(ts: Long): Boolean = when (timeFilter) {
@@ -160,13 +167,15 @@ fun AdminHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Admin – Aktivnost") },
-                navigationIcon = { IconButton(onClick = onBack) { Text("←") } },
+                title = { Text(if (mode == AdminHistoryMode.EVENTS) "DOGODKI" else "ŠTEVCI – vpisi") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Nazaj") } },
                 actions = {
-                    TextButton(
-                        onClick = { showDeleteAllConfirm = true },
-                        enabled = readings.isNotEmpty()
-                    ) { Text("Izbriši vse") }
+                    if (mode == AdminHistoryMode.READINGS) {
+                        TextButton(
+                            onClick = { showDeleteAllConfirm = true },
+                            enabled = readings.isNotEmpty()
+                        ) { Text("Izbriši vse") }
+                    }
                 }
             )
         }
@@ -249,7 +258,7 @@ fun AdminHistoryScreen(
                                 value = selectedSite,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Site") },
+                                label = { Text("Lokacija") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = siteExpanded) },
                                 modifier = Modifier
                                     .menuAnchor(
@@ -293,33 +302,7 @@ fun AdminHistoryScreen(
                 }
             }
 
-            // ---- Sticky tabs ----
-            stickyHeader {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                ) {
-                    HorizontalDivider()
-                    PrimaryTabRow(selectedTabIndex = tab) {
-                        Tab(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            text = { Text("Vpisi") }
-                        )
-                        Tab(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            text = { Text("Dogodki") }
-                        )
-                        Tab(
-                            selected = tab == 2,
-                            onClick = { tab = 2 },
-                            text = { Text("Sekanci") }
-                        )
-                    }
-                }
-            }
+            item { HorizontalDivider() }
 
             // ---- Content ----
             if (tab == 0) {
@@ -455,6 +438,10 @@ fun AdminHistoryScreen(
                                             prettyEventMessage(e, meterById),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
+                                    }
+                                    // Ponastavitev: kaj je bilo izbrisano.
+                                    if (e.type == "DATA_RESET") {
+                                        Text(e.message, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     if (e.type == ActivityEventType.READING_WARNING_OVERRIDDEN) {
                                         overriddenWarningText(e)?.let { warning ->
@@ -618,10 +605,13 @@ private fun prettyType(type: String): String = when (type) {
     "USER_LOGIN" -> "Prijava"
     "USER_LOGOUT" -> "Odjava"
 
+    "DATA_RESET" -> "Izbris podatkov (Ponastavitev)"
+
     else -> type
 }
 
 private fun typeIcon(type: String): String = when (type) {
+    "DATA_RESET" -> "🧹"
     ActivityEventType.PIN_CHANGED, ActivityEventType.PIN_RESET -> "🔐"
 
     "METER_ORDER_CHANGED" -> "↕️"

@@ -78,6 +78,11 @@ data class ChipChange(val at: String, val user: String, val action: String, val 
 class WoodchipStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("enos_woodchips_v2", Context.MODE_PRIVATE)
 
+    /** PONASTAVITEV: izbriše vse dostave (tudi zgodovino). Teže posod ostanejo. */
+    fun clearDeliveries() {
+        check(prefs.edit().putString("deliveries", "[]").commit()) { "Brisanje dostav ni uspelo" }
+    }
+
     init {
         migrateNumberFormat()
         snapshotTaresOfFinishedDeliveries()

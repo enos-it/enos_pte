@@ -114,6 +114,11 @@ class InspectionStore(context: Context) {
 
     fun get(uid: String): Inspection? = all().firstOrNull { it.uid == uid }
 
+    /** PONASTAVITEV: izbriše vse obhode. Vrstni redi obhoda uporabnikov ostanejo. */
+    fun clearAll() {
+        persist(emptyList())
+    }
+
     /** Nedokončan obhod uporabnika (če obstaja) – za nadaljevanje. */
     fun openFor(userId: String): Inspection? = all().lastOrNull { it.userId == userId && !it.isFinished && !it.isDeleted }
 

@@ -240,10 +240,26 @@ object MeterCatalog {
             decimals = 1
         ),
         Meter(
+            id = "bela_spte_tempmesanica",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_lambda",
+            site = "BELA",
+            group = "SPTE",
+            name = "Lambda sonda",
+            unit = "",
+            decimals = 1
+        ),
+        Meter(
             id = "bela_spte_izpuh1",
             site = "BELA",
             group = "SPTE",
-            name = "Temperatura izpuha 1",
+            name = "Temperatura izpuha A",
             unit = "°C",
             decimals = 0
         ),
@@ -251,7 +267,7 @@ object MeterCatalog {
             id = "bela_spte_izpuh2",
             site = "BELA",
             group = "SPTE",
-            name = "Temperatura izpuha 2",
+            name = "Temperatura izpuha B",
             unit = "°C",
             decimals = 0
         ),
@@ -259,7 +275,7 @@ object MeterCatalog {
             id = "bela_spte_izpuh3",
             site = "BELA",
             group = "SPTE",
-            name = "Temperatura izpuha 3",
+            name = "Temperatura izpuha C",
             unit = "°C",
             decimals = 0
         ),
@@ -267,7 +283,7 @@ object MeterCatalog {
             id = "bela_spte_izpuh4",
             site = "BELA",
             group = "SPTE",
-            name = "Temperatura izpuha 4",
+            name = "Temperatura izpuha D",
             unit = "°C",
             decimals = 0
         ),

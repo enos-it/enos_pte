@@ -24,6 +24,12 @@ interface ReadingDao {
     @Query("DELETE FROM readings")
     suspend fun deleteAll()
 
+    @Query("SELECT COUNT(*) FROM readings")
+    suspend fun countAll(): Int
+
+    @Query("SELECT COUNT(*) FROM readings WHERE sentAtMs IS NULL")
+    suspend fun countUnsent(): Int
+
     // ---- pošiljanje na strežnik ----
 
     @Query("SELECT COUNT(*) FROM readings WHERE sentAtMs IS NULL AND enteredBy = :enteredBy")

@@ -13,6 +13,7 @@ import com.enos.enospte.core.navigation.Routes
 import com.enos.enospte.domain.model.UserRole
 import com.enos.enospte.session.SessionViewModel
 import com.enos.enospte.ui.admin.AdminHistoryRoute
+import com.enos.enospte.ui.admin.AdminHistoryMode
 import com.enos.enospte.ui.admin.AdminWoodchipsScreen
 import com.enos.enospte.ui.admin.AdminHomeScreen
 import com.enos.enospte.ui.admin.AdminHistoryMenuScreen
@@ -26,6 +27,7 @@ import com.enos.enospte.ui.woodchips.SamplingScreen
 import com.enos.enospte.ui.woodchips.DryWeighingScreen
 import com.enos.enospte.ui.woodchips.WoodchipStore
 import com.enos.enospte.ui.inspection.AdminInspectionsScreen
+import com.enos.enospte.ui.admin.AdminResetScreen
 import com.enos.enospte.ui.inspection.InspectionFormScreen
 import com.enos.enospte.ui.inspection.InspectionHomeScreen
 import com.enos.enospte.ui.inspection.InspectionOrderScreen
@@ -252,6 +254,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 return@composable
             }
             AdminHistoryMenuScreen(
+                onEvents = { nav.navigate(Routes.ADMIN_EVENTS) },
                 onMeters = { nav.navigate(Routes.ADMIN_HISTORY) },
                 onWoodchips = { nav.navigate(Routes.ADMIN_WOODCHIPS) },
                 onInspections = { nav.navigate(Routes.ADMIN_INSPECTIONS) },
@@ -268,6 +271,19 @@ fun AppNav(sessionVm: SessionViewModel) {
                 enteredBy = session.enteredBy ?: "Admin",
                 onInitialReadings = { nav.navigate(Routes.ADMIN_INITIAL_READINGS) },
                 onContainerTares = { nav.navigate(Routes.ADMIN_CONTAINER_TARES) },
+                onReset = { nav.navigate(Routes.ADMIN_RESET) },
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.ADMIN_RESET) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminResetScreen(
+                adminUserId = session.userId.orEmpty(),
+                adminName = session.enteredBy ?: "Admin",
                 onBack = { nav.popBackStack() }
             )
         }
@@ -360,6 +376,18 @@ fun AppNav(sessionVm: SessionViewModel) {
 
             AdminHistoryRoute(
                 vm = mainVm,
+                onBack = { nav.popBackStack() }
+            )
+        }
+
+        composable(Routes.ADMIN_EVENTS) {
+            if (!session.isLoggedIn || session.role != UserRole.ADMIN) {
+                LaunchedEffect(Unit) { sessionVm.logout() }
+                return@composable
+            }
+            AdminHistoryRoute(
+                vm = mainVm,
+                mode = AdminHistoryMode.EVENTS,
                 onBack = { nav.popBackStack() }
             )
         }

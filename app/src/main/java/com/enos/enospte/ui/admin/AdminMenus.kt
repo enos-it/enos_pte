@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -57,7 +59,7 @@ import com.enos.enospte.viewmodel.SettingsViewModel
 /** Skupen okvir admin podmenijev: puščica nazaj, naslov, logotip, kartice. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdminSubmenu(
+internal fun AdminSubmenu(
     title: String,
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
@@ -95,15 +97,17 @@ private fun AdminSubmenu(
 /** ADMIN → ZGODOVINA: števci in sekanci. */
 @Composable
 fun AdminHistoryMenuScreen(
+    onEvents: () -> Unit,
     onMeters: () -> Unit,
     onWoodchips: () -> Unit,
     onInspections: () -> Unit,
     onBack: () -> Unit
 ) {
     AdminSubmenu(title = "ZGODOVINA", onBack = onBack) {
-        DashboardItem("ŠTEVCI", "Vpisi odčitkov in administrativni dogodki", { Icon(Icons.Default.Speed, null) }, onMeters)
+        DashboardItem("DOGODKI", "Prijave, spremembe nastavitev, opozorila in administrativni dogodki", { Icon(Icons.Default.Event, null) }, onEvents)
+        DashboardItem("ŠTEVCI", "Vpisi odčitkov", { Icon(Icons.Default.Speed, null) }, onMeters)
         DashboardItem("SEKANCI", "Zgodovina dostav in statistika dobaviteljev", { Icon(Icons.Default.Forest, null) }, onWoodchips)
-        DashboardItem("OBHODI", "Obhodi biomasne kotlovnice", { Icon(Icons.Default.CheckCircle, null) }, onInspections)
+        DashboardItem("OBHODI", "Obhodi biomasne kotlovnice – ogled, popravki, izbris", { Icon(Icons.Default.CheckCircle, null) }, onInspections)
     }
 }
 
@@ -113,6 +117,7 @@ fun AdminSettingsMenuScreen(
     enteredBy: String,
     onInitialReadings: () -> Unit,
     onContainerTares: () -> Unit,
+    onReset: () -> Unit,
     onBack: () -> Unit
 ) {
     val settingsVm: SettingsViewModel = viewModel()
@@ -138,6 +143,7 @@ fun AdminSettingsMenuScreen(
         DashboardItem("NASLOV STREŽNIKA", serverUrl, { Icon(Icons.Default.Dns, null) }) { showServerDialog = true }
         DashboardItem("ZAČETNA STANJA (TEST)", "Vrednosti vseh števcev za pregled in pošiljanje v bazo", { Icon(Icons.Default.PlaylistAdd, null) }, onInitialReadings)
         DashboardItem("TEŽE POSOD ZA SEKANCE", "Tare praznih posod 1–12 za izračun vlage", { Icon(Icons.Default.MonitorWeight, null) }, onContainerTares)
+        DashboardItem("PONASTAVITEV", "Izbris podatkov (števci, sekanci, obhodi) ali ponastavitev aplikacije", { Icon(Icons.Default.DeleteForever, null) }, onReset)
     }
 }
 

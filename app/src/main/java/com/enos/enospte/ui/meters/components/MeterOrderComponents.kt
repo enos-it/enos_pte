@@ -115,12 +115,13 @@ fun RoutineOrderRow(
 fun MeterSearchField(
     value: String,
     onValueChange: (String) -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         singleLine = true,
         label = { Text("Išči števec") },
         leadingIcon = {

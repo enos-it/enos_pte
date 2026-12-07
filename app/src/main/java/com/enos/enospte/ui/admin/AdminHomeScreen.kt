@@ -78,9 +78,9 @@ fun AdminHomeScreen(
 
                 DashboardItem("UPORABNIKI", "Dodajanje, brisanje in PIN-i uporabnikov", { Icon(Icons.Default.People, null) }, onUsers)
                 Spacer(Modifier.height(12.dp))
-                DashboardItem("ZGODOVINA", "Števci in sekanci", { Icon(Icons.Default.History, null) }, onHistory)
+                DashboardItem("ZGODOVINA", "Dogodki, števci, sekanci in obhodi", { Icon(Icons.Default.History, null) }, onHistory)
                 Spacer(Modifier.height(12.dp))
-                DashboardItem("NASTAVITVE", "Naslov strežnika, začetna stanja, teže posod", { Icon(Icons.Default.Settings, null) }, onSettings)
+                DashboardItem("NASTAVITVE", "Naslov strežnika, začetna stanja, teže posod, ponastavitev", { Icon(Icons.Default.Settings, null) }, onSettings)
                 Spacer(Modifier.height(12.dp))
             }
 

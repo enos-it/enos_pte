@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -160,6 +163,10 @@ fun MeterOrderScreen(
         )
     }
 
+    // Ko je iskalnik aktiven (tipkovnica odprta), se seznam rutine skrči,
+    // da iskalnik ostane nad tipkovnico.
+    var searchFocused by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -208,6 +215,8 @@ fun MeterOrderScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -220,7 +229,7 @@ fun MeterOrderScreen(
                 }
             )
 
-            Text("1) Rutina, po kateri gre auto-next:")
+            Text("1) Rutina – vrstni red števcev pri vpisu:")
 
             if (workingRoutine.isEmpty()) {
                 Text("Rutina je prazna. Spodaj dodaj vsaj en števec.")
@@ -228,7 +237,7 @@ fun MeterOrderScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 260.dp),
+                        .heightIn(max = if (searchFocused) 112.dp else 260.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(
@@ -267,7 +276,8 @@ fun MeterOrderScreen(
             MeterSearchField(
                 value = searchText,
                 onValueChange = { searchText = it },
-                onClear = { searchText = "" }
+                onClear = { searchText = "" },
+                modifier = Modifier.onFocusChanged { searchFocused = it.isFocused }
             )
 
             if (filteredMetersForSite.isEmpty()) {

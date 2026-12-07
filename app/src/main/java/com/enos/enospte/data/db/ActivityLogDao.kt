@@ -17,4 +17,7 @@ interface ActivityLogDao {
 
     @Query("DELETE FROM activity_log")
     suspend fun deleteAll()
+
+    @Query("SELECT COUNT(*) FROM activity_log")
+    suspend fun countAll(): Int
 }

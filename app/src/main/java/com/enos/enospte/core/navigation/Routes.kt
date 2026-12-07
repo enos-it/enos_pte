@@ -18,11 +18,13 @@ object Routes {
     const val INSPECTION_FORM = "inspection_form"
     const val INSPECTION_ORDER = "inspection_order"
     const val ADMIN_INSPECTIONS = "admin_inspections"
+    const val ADMIN_RESET = "admin_reset"
     const val ADMIN_INSPECTION_FORM = "admin_inspection_form"
 
     const val ADMIN_HOME = "admin_home"
     const val ADMIN_USERS = "admin_users"
     const val ADMIN_HISTORY = "admin_history"
+    const val ADMIN_EVENTS = "admin_events"
     const val ADMIN_WOODCHIPS = "admin_woodchips"
 
     const val SETTINGS = "settings"

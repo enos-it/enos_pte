@@ -64,10 +64,12 @@ object ServerCodes {
         "bela_spte_tempvoda" to ServerMeterCode(2, 1, 0, 18), // Voda Temperatura
         "bela_spte_tempolje" to ServerMeterCode(2, 1, 0, 19), // Olje Temperatura
         "bela_spte_tlakolje" to ServerMeterCode(2, 1, 0, 20), // Olje Tlak
-        "bela_spte_izpuh1" to ServerMeterCode(2, 1, 0, 21), // Izpušni Temperatura 1
-        "bela_spte_izpuh2" to ServerMeterCode(2, 1, 0, 22), // Izpušni Temperatura 2
-        "bela_spte_izpuh3" to ServerMeterCode(2, 1, 0, 23), // Izpušni Temperatura 3
-        "bela_spte_izpuh4" to ServerMeterCode(2, 1, 0, 24), // Izpušni Temperatura 4
+        "bela_spte_tempmesanica" to ServerMeterCode(2, 1, 0, 94), // Temperatura mešanice - SPTE Bela (dodano 04. 12. 2026)
+        "bela_spte_lambda" to ServerMeterCode(2, 1, 0, 95), // Lambda sonda - SPTE Bela (dodano 04. 12. 2026)
+        "bela_spte_izpuh1" to ServerMeterCode(2, 1, 0, 21), // Izpušni Temperatura 1 (v aplikaciji: izpuh A)
+        "bela_spte_izpuh2" to ServerMeterCode(2, 1, 0, 22), // Izpušni Temperatura 2 (v aplikaciji: izpuh B)
+        "bela_spte_izpuh3" to ServerMeterCode(2, 1, 0, 23), // Izpušni Temperatura 3 (v aplikaciji: izpuh C)
+        "bela_spte_izpuh4" to ServerMeterCode(2, 1, 0, 24), // Izpušni Temperatura 4 (v aplikaciji: izpuh D)
         "ST-022" to ServerMeterCode(1, 2, 15, 13), // Plinski števec
         "ST-024" to ServerMeterCode(1, 2, 16, 13), // Plinski števec
         "ST-023" to ServerMeterCode(1, 2, 15, 25), // Ure
