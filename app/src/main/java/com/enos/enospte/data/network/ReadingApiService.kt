@@ -1,5 +1,6 @@
 package com.enos.enospte.data.network
 
+import com.enos.enospte.ui.woodchips.ChipDelivery
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -9,6 +10,11 @@ import retrofit2.http.POST
 
 /** REST API strežnika informatikov, ki odčitke zapisuje v SQL bazo. */
 interface ReadingApiService {
+    /* TODO: kje klicemo tole da poslje seznam dostav? Jure*/
+    @POST("api/chip-deliveries")
+    suspend fun postWoodchipDeliveries(
+        @Body deliveries: List<ChipDelivery>
+    ): Response<ResponseBody>
 
     @POST("api/measures")
     suspend fun postReadings(
