@@ -1,5 +1,7 @@
 package com.enos.enospte.data.network
 
+import java.util.Locale
+
 /**
  * Šifre, s katerimi strežnik (SQL baza informatikov) prepozna števec.
  *
@@ -20,6 +22,15 @@ data class ServerMeterCode(
 )
 
 object ServerCodes {
+    /** Šifra ponudnika lesnih sekancev (ChipDelivery.supplier) na strežniku (Supplier). */
+    private val supplierIds: Map<String, Int> = mapOf(
+        "GAJ LES" to 1,
+        "ERŽEN" to 2,
+        "MEGALES" to 3,
+        "TISA" to 4
+    )
+
+    fun supplierId(supplier: String): Int? = supplierIds[supplier.trim().uppercase(Locale.ROOT)]
 
     /** Enota števca (Meter.unit) → šifra enote na strežniku (MeterUnit). */
     private val unitIds: Map<String, Int> = mapOf(

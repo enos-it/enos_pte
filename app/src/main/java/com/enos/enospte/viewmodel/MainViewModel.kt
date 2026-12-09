@@ -10,6 +10,9 @@ import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.repository.ActivityLogRepository
 import com.enos.enospte.data.repository.ReadingRepository
 import com.enos.enospte.data.repository.SendResult
+import com.enos.enospte.data.repository.WoodchipRepository
+import com.enos.enospte.data.repository.WoodchipSendResult
+import com.enos.enospte.ui.woodchips.WoodchipStore
 import com.enos.enospte.data.source.TestInitialReadings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,4 +73,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Pošlje neposlane odčitke prijavljenega uporabnika. */
     suspend fun sendToServer(enteredBy: String): Result<SendResult> =
         readingRepo.sendUnsentToServer(prefs.getServerUrl(), enteredBy)
+
+    suspend fun sendWoodchipDeliveries(store: WoodchipStore, enteredBy: String): Result<WoodchipSendResult> =
+        WoodchipRepository(store).sendFinished(prefs.getServerUrl(), enteredBy)
 }

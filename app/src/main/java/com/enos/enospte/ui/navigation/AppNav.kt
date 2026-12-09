@@ -160,7 +160,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 LaunchedEffect(Unit) { sessionVm.logout() }
                 return@composable
             }
-            com.enos.enospte.ui.woodchips.WoodchipsHistoryScreen(store = chipStore, onBack = { nav.popBackStack() }, onEdit = { id -> editingDeliveryId = id; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) }, onDryWeighing = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_DRY) }, enteredBy = session.enteredBy.orEmpty())
+            com.enos.enospte.ui.woodchips.WoodchipsHistoryScreen(store = chipStore, onBack = { nav.popBackStack() }, onEdit = { id -> editingDeliveryId = id; addWeighingOnOpen = false; nav.navigate(Routes.WOODCHIPS_NEW) }, onDryWeighing = { id -> editingDeliveryId = id; nav.navigate(Routes.WOODCHIPS_DRY) }, enteredBy = session.enteredBy.orEmpty(), vm = mainVm)
         }
 
         composable(Routes.INSPECTION) {

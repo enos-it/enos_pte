@@ -12,19 +12,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.enos.enospte.ui.dashboard.EnosTopLogo
 import com.enos.enospte.ui.theme.EnosBackground
+import com.enos.enospte.viewmodel.MainViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WoodchipsHistoryScreen(store: WoodchipStore, onBack: () -> Unit, onEdit: (String) -> Unit, onDryWeighing: (String) -> Unit, enteredBy: String) {
+fun WoodchipsHistoryScreen(store: WoodchipStore, onBack: () -> Unit, onEdit: (String) -> Unit, onDryWeighing: (String) -> Unit, enteredBy: String, vm: MainViewModel) {
     var refresh by remember { mutableStateOf(0) }
     var pendingDelete by remember { mutableStateOf<ChipDelivery?>(null) }
+    var isSending by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val items = remember(refresh) { store.all().filter { it.isFinished && !it.isDeleted }.reversed() }
     pendingDelete?.let { target ->
         AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Izbriši dostavo?") },
@@ -33,7 +40,7 @@ fun WoodchipsHistoryScreen(store: WoodchipStore, onBack: () -> Unit, onEdit: (St
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Prekliči") } })
     }
     EnosBackground {
-        Scaffold(containerColor = Color.Transparent, topBar = {
+        Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snackbar) }, topBar = {
             TopAppBar(title = { Text("ZGODOVINA DOSTAV", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Nazaj") } },
                 actions = { EnosTopLogo() }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
@@ -41,6 +48,38 @@ fun WoodchipsHistoryScreen(store: WoodchipStore, onBack: () -> Unit, onEdit: (St
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Zaključene dostave", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Dostave z zaključenim suhim tehtanjem. Za popravek odpri dostavo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(
+                    enabled = items.isNotEmpty() && !isSending,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        isSending = true
+                        scope.launch {
+                            try {
+                                val result = vm.sendWoodchipDeliveries(store, enteredBy)
+                                isSending = false
+                                result.fold(
+                                    onSuccess = { sent ->
+                                        val message = buildString {
+                                            append("Poslano na strežnik: ${sent.sent}.")
+                                            if (sent.skippedSuppliers.isNotEmpty()) {
+                                                append(" Neznani dobavitelji: ${sent.skippedSuppliers.joinToString(", ")}.")
+                                            }
+                                        }
+                                        snackbar.showSnackbar(message)
+                                    },
+                                    onFailure = { error ->
+                                        snackbar.showSnackbar("Pošiljanje ni uspelo. ${error.message.orEmpty()}")
+                                    }
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                isSending = false
+                                snackbar.showSnackbar("Pošiljanje ni uspelo. ${e.message.orEmpty()}")
+                            }
+                        }
+                    }
+                ) { Text(if (isSending) "Pošiljam..." else "Pošlji (${items.size})") }
                 if (items.isEmpty()) Text("Ni še zaključenih dostav.")
                 items.forEach { d ->
                     OutlinedCard(onClick = { onEdit(d.uid) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {

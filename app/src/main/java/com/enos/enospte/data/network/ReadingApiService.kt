@@ -1,6 +1,5 @@
 package com.enos.enospte.data.network
 
-import com.enos.enospte.ui.woodchips.ChipDelivery
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -9,11 +8,11 @@ import retrofit2.http.Body
 import retrofit2.http.POST
 
 /** REST API strežnika informatikov, ki odčitke zapisuje v SQL bazo. */
+/* TODO: manjka se: get/post users, get sifranti in kako se sifranti vpnejo */
 interface ReadingApiService {
-    /* TODO: kje klicemo tole da poslje seznam dostav? Jure*/
-    @POST("api/chip-deliveries")
+    @POST("api/chip/deliveries")
     suspend fun postWoodchipDeliveries(
-        @Body deliveries: List<ChipDelivery>
+        @Body deliveries: List<ServerReadingChip>
     ): Response<ResponseBody>
 
     @POST("api/measures")
@@ -23,7 +22,7 @@ interface ReadingApiService {
 
     companion object {
         /** Privzeti naslov strežnika (notranje omrežje ENOS); spremeni se v Nastavitvah. */
-        const val DEFAULT_BASE_URL = "http://192.168.7.16:5077/"
+        const val DEFAULT_BASE_URL = "http://192.168.7.73:5000/"
 
         @Volatile
         private var cached: Pair<String, ReadingApiService>? = null

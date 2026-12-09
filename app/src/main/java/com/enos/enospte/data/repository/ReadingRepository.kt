@@ -265,7 +265,7 @@ private fun ReadingEntity.toServerReading(meter: Meter?): ServerReading? {
 }
 
 /** Razumljivo sporočilo za uporabnika. */
-private fun Exception.toServerSyncException(): ServerSyncException = when (this) {
+internal fun Exception.toServerSyncException(): ServerSyncException = when (this) {
     is ServerSyncException -> this
     is UnknownHostException, is ConnectException ->
         ServerSyncException("Strežnik ni dosegljiv. Ali je naprava v službenem omrežju?", this)

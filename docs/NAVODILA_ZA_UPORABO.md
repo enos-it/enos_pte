@@ -196,6 +196,7 @@ Veljati mora: mokra teža ≥ suha teža > teža prazne posode.
 ### 6.5 Zgodovina, popravki in brisanje
 
 - V **ZGODOVINA DOSTAV** so zaključene dostave z neto težo in vlago. Za popravek odpri dostavo (**Uredi suho tehtanje** / **Odpri podatke dostave**).
+- **Pošlji** pošlje vse prikazane zaključene dostave na strežnik. Neznani dobavitelji se preskočijo in so navedeni v obvestilu; ob ponovnem pritisku se vse prikazane dostave pošljejo znova.
 - **Potek dostave ▼** prikaže, kdo je kdaj kaj vnesel ali spremenil.
 - **Izbriši dostavo** dostavo odstrani iz prikaza; v administraciji (ADMIN → SEKANCI) ostane shranjena.
 - Če spremeniš mokre teže, posode ali začetek sušenja, se zaključeno suho tehtanje razveljavi in ga je treba ponoviti.
