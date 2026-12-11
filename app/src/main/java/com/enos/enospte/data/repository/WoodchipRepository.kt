@@ -1,7 +1,7 @@
 package com.enos.enospte.data.repository
 
 import com.enos.enospte.data.network.ReadingApiService
-import com.enos.enospte.data.network.ServerCodes
+import com.enos.enospte.data.source.ReferenceData
 import com.enos.enospte.data.network.ServerReadingChip
 import com.enos.enospte.data.network.ServerReadingChipWeighing
 import com.enos.enospte.ui.woodchips.ChipDelivery
@@ -16,12 +16,13 @@ import java.time.format.ResolverStyle
 
 data class WoodchipSendResult(val sent: Int, val skippedSuppliers: Set<String>)
 
-class WoodchipRepository(private val store: WoodchipStore) {
+class WoodchipRepository(private val store: WoodchipStore, private val referenceData: ReferenceData) {
     suspend fun sendFinished(baseUrl: String, enteredBy: String): Result<WoodchipSendResult> =
         withContext(Dispatchers.IO) {
             try {
                 Result.success(sendFinishedDeliveries(
-                    store.all(), enteredBy, store::taresFor, store::moisture
+                    store.all(), enteredBy, store::taresFor, store::moisture,
+                    referenceData::supplierId
                 ) { ReadingApiService.create(baseUrl).postWoodchipDeliveries(it) })
             } catch (e: CancellationException) {
                 throw e
@@ -36,11 +37,12 @@ internal suspend fun sendFinishedDeliveries(
     enteredBy: String,
     taresFor: (ChipDelivery) -> List<String>,
     moistureFor: (ChipDelivery) -> List<Double>?,
+    supplierIdFor: (String) -> Int?,
     post: suspend (List<ServerReadingChip>) -> retrofit2.Response<okhttp3.ResponseBody>
 ): WoodchipSendResult {
     val skipped = mutableSetOf<String>()
     val payload = deliveries.filter { it.isFinished && !it.isDeleted }.mapNotNull { delivery ->
-        val supplierId = ServerCodes.supplierId(delivery.supplier)
+        val supplierId = supplierIdFor(delivery.supplier)
         if (supplierId == null) {
             skipped += delivery.supplier
             null

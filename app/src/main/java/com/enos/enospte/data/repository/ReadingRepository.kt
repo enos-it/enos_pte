@@ -5,12 +5,11 @@ import com.enos.enospte.data.db.ActivityLogEntity
 import com.enos.enospte.data.db.ReadingDao
 import com.enos.enospte.data.db.ReadingEntity
 import com.enos.enospte.data.model.ActivityEventType
-import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.network.ReadingApiService
-import com.enos.enospte.data.network.ServerCodes
 import com.enos.enospte.data.network.ServerReading
-import com.enos.enospte.data.source.MeterCatalog
+import com.enos.enospte.data.source.ReferenceData
+import com.enos.enospte.data.source.ReferenceMeter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +33,8 @@ class ServerSyncException(message: String, cause: Throwable? = null) : Exception
 
 class ReadingRepository(
     private val dao: ReadingDao,
-    private val activityDao: ActivityLogDao
+    private val activityDao: ActivityLogDao,
+    private val referenceData: () -> ReferenceData?
 ) {
     val readings: Flow<List<Reading>> =
         dao.observeAll().map { list -> list.map { it.toModel() } }
@@ -134,7 +134,7 @@ class ReadingRepository(
         enteredBy: String,
         actorName: String
     ): Int = withContext(Dispatchers.IO) {
-        val known = MeterCatalog.getMeters().map { it.id }.toSet()
+        val known = requireNotNull(referenceData()) { "Šifranti niso naloženi." }.meters!!.map { it.code }.toSet()
         val now = System.currentTimeMillis()
         val entities = values
             .filterKeys { it in known }
@@ -168,11 +168,11 @@ class ReadingRepository(
      * kdo je vpisal (enteredBy) in čas vpisa v aplikacijo (timestampMs). Po vsakem uspešnem paketu se odčitki označijo kot poslani,
      * zato se ob prekinjeni povezavi ob naslednjem poskusu pošljejo samo preostali.
      */
-    suspend fun sendUnsentToServer(baseUrl: String, enteredBy: String): Result<SendResult> =
+    suspend fun sendUnsentToServer(baseUrl: String, enteredBy: String, data: ReferenceData): Result<SendResult> =
         withContext(Dispatchers.IO) {
             try {
                 val api = ReadingApiService.create(baseUrl)
-                val metersById = MeterCatalog.getMeters().associateBy { it.id }
+                val metersById = data.meters!!.associateBy { it.code }
 
                 val skipped = mutableSetOf<String>()
                 val payload = dao.getUnsentByUser(enteredBy).mapNotNull { entity ->
@@ -247,17 +247,15 @@ private fun Reading.toEntity(): ReadingEntity = ReadingEntity(
 )
 
 /** Pretvori odčitek v obliko za strežnik; null, če števca strežnik ne pozna. */
-private fun ReadingEntity.toServerReading(meter: Meter?): ServerReading? {
+internal fun ReadingEntity.toServerReading(meter: ReferenceMeter?): ServerReading? {
     if (meter == null) return null
-    val code = ServerCodes.meterCode(meterId) ?: return null
-    val unitId = ServerCodes.unitId(meter.unit) ?: return null
     return ServerReading(
         id = id,
-        siteId = code.siteId,
-        groupId = code.groupId,
-        subGroupId = code.subGroupId,
-        unitId = unitId,
-        meterNameId = code.meterNameId,
+        siteId = requireNotNull(meter.siteId),
+        groupId = requireNotNull(meter.groupId),
+        subGroupId = requireNotNull(meter.subGroupId),
+        unitId = requireNotNull(meter.unitId),
+        meterNameId = requireNotNull(meter.meterNameId),
         value = value,
         timestampMs = timestampMs,
         enteredBy = enteredBy

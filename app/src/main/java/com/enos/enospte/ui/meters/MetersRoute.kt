@@ -7,7 +7,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.enos.enospte.core.navigation.Routes
-import com.enos.enospte.data.source.MeterCatalog
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.enos.enospte.domain.model.Session
 import com.enos.enospte.domain.model.UserRole
 import com.enos.enospte.session.SessionViewModel
@@ -100,10 +101,11 @@ fun NavGraphBuilder.metersGraph(
             ?.takeIf { it.isNotBlank() }
             ?: return@composable
 
+        val referenceData by mainVm.referenceData.collectAsState()
         MeterOrderScreen(
             userId = userId,
             routineId = routineId,
-            meters = MeterCatalog.getMeters(),
+            meters = referenceData?.appMeters().orEmpty(),
             onBack = { navController.popBackStack() }
         )
     }

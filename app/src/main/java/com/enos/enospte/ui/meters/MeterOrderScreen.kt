@@ -68,6 +68,10 @@ fun MeterOrderScreen(
         mutableStateOf(sites.firstOrNull().orEmpty())
     }
 
+    LaunchedEffect(sites) {
+        if (selectedSite !in sites) selectedSite = sites.firstOrNull().orEmpty()
+    }
+
     var searchText by remember {
         mutableStateOf("")
     }

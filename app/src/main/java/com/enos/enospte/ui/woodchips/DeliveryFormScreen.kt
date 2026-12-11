@@ -31,11 +31,12 @@ fun DeliveryFormScreen(
     deliveryId: String?,
     enteredBy: String,
     onBack: () -> Unit,
-    startWithNewWeighing: Boolean = false
+    startWithNewWeighing: Boolean = false,
+    suppliers: List<String>
 ) {
     val existing = remember(deliveryId) { store.all().firstOrNull { it.uid == deliveryId } }
     var number by remember(deliveryId) { mutableStateOf(existing?.number ?: store.nextNumber()) }
-    var supplier by remember(deliveryId) { mutableStateOf(existing?.supplier ?: "GAJ LES") }
+    var supplier by remember(deliveryId) { mutableStateOf(existing?.supplier ?: suppliers.firstOrNull().orEmpty()) }
     var supplierExpanded by remember { mutableStateOf(false) }
     var plate by remember(deliveryId) { mutableStateOf(existing?.plate ?: "") }
     val weighings = remember(deliveryId) {
@@ -79,7 +80,7 @@ fun DeliveryFormScreen(
                 ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
                     OutlinedTextField(value = supplier, onValueChange = {}, readOnly = true, label = { Text("Dobavitelj") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) }, modifier = Modifier.fillMaxWidth().menuAnchor())
                     ExposedDropdownMenu(expanded = supplierExpanded, onDismissRequest = { supplierExpanded = false }) {
-                        listOf("GAJ LES", "ERŽEN", "MEGALES", "TISA").forEach { option ->
+                        suppliers.forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = { supplier = option; supplierExpanded = false })
                         }
                     }
@@ -137,6 +138,7 @@ fun DeliveryFormScreen(
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 Button(onClick = {
                     error = validate(store, existing?.uid, number, plate, weighings, existing?.plate)
+                    if (supplier !in suppliers) error = "Izberi veljavnega dobavitelja."
                     if (error.isEmpty()) {
                         runCatching {
                             store.save(ChipDelivery(

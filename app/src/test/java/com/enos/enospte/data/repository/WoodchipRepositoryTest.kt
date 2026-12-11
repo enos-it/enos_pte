@@ -1,7 +1,6 @@
 package com.enos.enospte.data.repository
 
 import com.enos.enospte.data.network.ReadingApiService
-import com.enos.enospte.data.network.ServerCodes
 import com.enos.enospte.ui.woodchips.ChipChange
 import com.enos.enospte.ui.woodchips.ChipDelivery
 import com.enos.enospte.ui.woodchips.ChipWeighing
@@ -9,7 +8,6 @@ import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,11 +58,6 @@ class WoodchipRepositoryTest {
 
     @Test
     fun supplierCodesAndEndpointMatchContract() {
-        assertEquals(1, ServerCodes.supplierId("GAJ LES"))
-        assertEquals(2, ServerCodes.supplierId("ERŽEN"))
-        assertEquals(3, ServerCodes.supplierId("MEGALES"))
-        assertEquals(4, ServerCodes.supplierId("TISA"))
-        assertNull(ServerCodes.supplierId("Neznan"))
         val method = ReadingApiService::class.java.declaredMethods.first { it.name == "postWoodchipDeliveries" }
         assertEquals("api/chip/deliveries", method.getAnnotation(POST::class.java)?.value)
     }
@@ -96,7 +89,7 @@ class WoodchipRepositoryTest {
                 delivery.copy(uid = "unfinished", driedAt = ""),
                 delivery.copy(uid = "deleted", deletedAt = "09.12.2026 14:00")
             ),
-            "E", { tares }, { moisture }
+            "E", { tares }, { moisture }, { if (it == "GAJ LES") 1 else null }
         ) { payload ->
             postedIds = payload.map { it.id }
             Response.success(ResponseBody.create(null, "ok"))
@@ -109,7 +102,7 @@ class WoodchipRepositoryTest {
     @Test
     fun surfacesServerRejectionAndDoesNotPostEmptyPayload() = runBlocking {
         var posted = false
-        val empty = sendFinishedDeliveries(listOf(delivery.copy(supplier = "Neznan")), "E", { tares }, { moisture }) {
+        val empty = sendFinishedDeliveries(listOf(delivery.copy(supplier = "Neznan")), "E", { tares }, { moisture }, { if (it == "GAJ LES") 1 else null }) {
             posted = true
             Response.success(ResponseBody.create(null, "ok"))
         }
@@ -117,7 +110,7 @@ class WoodchipRepositoryTest {
         assertTrue(!posted)
         val error = assertThrows(ServerSyncException::class.java) {
             runBlocking {
-                sendFinishedDeliveries(listOf(delivery), "E", { tares }, { moisture }) {
+                sendFinishedDeliveries(listOf(delivery), "E", { tares }, { moisture }, { if (it == "GAJ LES") 1 else null }) {
                     Response.error(400, ResponseBody.create(null, "Invalid delivery"))
                 }
             }

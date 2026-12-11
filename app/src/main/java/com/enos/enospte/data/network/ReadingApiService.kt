@@ -6,10 +6,15 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.GET
+import com.google.gson.JsonObject
 
 /** REST API strežnika informatikov, ki odčitke zapisuje v SQL bazo. */
-/* TODO: manjka se: get/post users, get sifranti in kako se sifranti vpnejo */
+/* TODO: get/post users */
 interface ReadingApiService {
+    @GET("api/reference-data")
+    suspend fun getReferenceData(): Response<JsonObject>
+
     @POST("api/chip/deliveries")
     suspend fun postWoodchipDeliveries(
         @Body deliveries: List<ServerReadingChip>

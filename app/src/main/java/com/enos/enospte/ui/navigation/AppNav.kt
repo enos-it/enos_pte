@@ -42,6 +42,13 @@ import com.enos.enospte.ui.woodchips.WoodchipsPlaceholderScreen
 import com.enos.enospte.ui.meters.metersGraph
 import com.enos.enospte.ui.settings.SettingsScreen
 import com.enos.enospte.viewmodel.MainViewModel
+import com.enos.enospte.viewmodel.SettingsViewModel
+import com.enos.enospte.data.network.ReadingApiService
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,6 +73,34 @@ fun AppNav(sessionVm: SessionViewModel) {
     var addWeighingOnOpen by remember { mutableStateOf(false) }
     val inspectionStore = remember(context) { InspectionStore(context) }
     var openInspectionId by remember { mutableStateOf<String?>(null) }
+    val referenceData by mainVm.referenceData.collectAsState()
+    val referenceError by mainVm.referenceError.collectAsState()
+    val referenceLoading by mainVm.referenceLoading.collectAsState()
+    val settingsVm: SettingsViewModel = viewModel()
+    val serverUrl by settingsVm.serverUrl.collectAsState(initial = ReadingApiService.DEFAULT_BASE_URL)
+    var startupUrl by remember(serverUrl) { mutableStateOf(serverUrl) }
+    val scope = rememberCoroutineScope()
+
+    if (referenceData == null) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Za uporabo aplikacije je potreben prenos šifrantov.", textAlign = TextAlign.Center)
+            OutlinedTextField(value = startupUrl, onValueChange = { startupUrl = it }, label = { Text("Naslov strežnika") })
+            if (referenceLoading) CircularProgressIndicator()
+            referenceError?.let { Text(it, textAlign = TextAlign.Center) }
+            Button(enabled = !referenceLoading && startupUrl.isNotBlank(), onClick = {
+                if (ReadingApiService.normalizeBaseUrl(startupUrl) != ReadingApiService.normalizeBaseUrl(serverUrl)) {
+                    settingsVm.setServerUrl(startupUrl, "setup")
+                } else {
+                    scope.launch { mainVm.refreshReferenceData() }
+                }
+            }) { Text("Prenesi šifrante") }
+        }
+        return
+    }
 
     LaunchedEffect(session.isLoggedIn, session.role) {
         val target = when {
@@ -136,7 +171,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 LaunchedEffect(Unit) { sessionVm.logout() }
                 return@composable
             }
-            DeliveryFormScreen(store = chipStore, deliveryId = editingDeliveryId, enteredBy = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() }, startWithNewWeighing = addWeighingOnOpen)
+            DeliveryFormScreen(store = chipStore, deliveryId = editingDeliveryId, enteredBy = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() }, startWithNewWeighing = addWeighingOnOpen, suppliers = referenceData!!.chipSuppliers!!.map { it.name!! })
         }
 
         composable(Routes.WOODCHIPS_SAMPLING) {
@@ -267,12 +302,21 @@ fun AppNav(sessionVm: SessionViewModel) {
                 LaunchedEffect(Unit) { sessionVm.logout() }
                 return@composable
             }
+            var referenceMessage by remember { mutableStateOf("Osveži podatke s strežnika") }
             AdminSettingsMenuScreen(
                 enteredBy = session.enteredBy ?: "Admin",
                 onInitialReadings = { nav.navigate(Routes.ADMIN_INITIAL_READINGS) },
                 onContainerTares = { nav.navigate(Routes.ADMIN_CONTAINER_TARES) },
                 onReset = { nav.navigate(Routes.ADMIN_RESET) },
-                onBack = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                referenceMessage = referenceMessage,
+                onRefreshReferenceData = {
+                    if (!referenceLoading) scope.launch {
+                        referenceMessage = "Prenašanje šifrantov..."
+                        val result = mainVm.refreshReferenceData()
+                        referenceMessage = result.exceptionOrNull()?.message ?: "Šifranti so uspešno preneseni."
+                    }
+                }
             )
         }
 
@@ -418,7 +462,8 @@ fun AppNav(sessionVm: SessionViewModel) {
                 onMeterOrder = { routineId ->
                     nav.navigate(Routes.meterOrder(routineId))
                 },
-                onInspectionOrder = { nav.navigate(Routes.INSPECTION_ORDER) }
+                onInspectionOrder = { nav.navigate(Routes.INSPECTION_ORDER) },
+                mainVm = mainVm
             )
             }
         }

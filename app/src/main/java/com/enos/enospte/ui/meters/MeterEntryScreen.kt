@@ -35,7 +35,6 @@ import com.enos.enospte.data.datastore.MeterRoutineStorage
 import com.enos.enospte.data.datastore.MeterEntryPosition
 import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
-import com.enos.enospte.data.source.MeterCatalog
 import com.enos.enospte.domain.validation.ReadingPlausibility
 import com.enos.enospte.ui.meters.components.EmptyMetersCard
 import com.enos.enospte.ui.meters.components.MeterAdminActions
@@ -81,7 +80,9 @@ fun MeterEntryScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    val baseMeters = remember { MeterCatalog.getMeters() }
+    val referenceData by vm.referenceData.collectAsState()
+    val baseMeters = remember(referenceData) { referenceData?.appMeters().orEmpty() }
+    if (baseMeters.isEmpty()) return
     val routineStorage = remember { MeterRoutineStorage(context) }
     // Kje je uporabnik danes ostal pri popisu – ob ponovnem odprtju nadaljuje tam.
     val positionStore = remember { MeterEntryPosition(context) }
@@ -113,6 +114,10 @@ fun MeterEntryScreen(
             resumePosition?.site?.takeIf { it in sites }
                 ?: sites.firstOrNull().orEmpty()
         )
+    }
+
+    LaunchedEffect(sites) {
+        if (selectedSite !in sites) selectedSite = sites.firstOrNull().orEmpty()
     }
 
     // Števec, na katerega se vrnemo, ko se rutina naloži (nato se pobriše).
@@ -184,6 +189,8 @@ fun MeterEntryScreen(
     }
 
     LaunchedEffect(effectiveMeters, metersForSite, baseMeters) {
+        val updated = effectiveMeters.firstOrNull { it.id == selectedMeter.id }
+        if (updated != null) selectedMeter = updated
         val resumeMeter = pendingResumeMeterId?.let { id -> effectiveMeters.firstOrNull { it.id == id } }
         if (resumeMeter != null) {
             selectedMeter = resumeMeter
@@ -610,4 +617,3 @@ private fun isValidForMeter(
 
     return regex.matches(trimmed)
 }
-

@@ -33,6 +33,8 @@ import com.enos.enospte.data.datastore.MeterRoutineDefinition
 import com.enos.enospte.data.source.UserCatalog
 import com.enos.enospte.viewmodel.MeterRoutineViewModel
 import com.enos.enospte.viewmodel.SettingsViewModel
+import com.enos.enospte.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,7 +46,8 @@ fun SettingsScreen(
     showRoutineSettings: Boolean = true,
     onBack: () -> Unit,
     onMeterOrder: (String) -> Unit = {},
-    onInspectionOrder: (() -> Unit)? = null
+    onInspectionOrder: (() -> Unit)? = null,
+    mainVm: MainViewModel
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var newPin by rememberSaveable(showPinDialog) { mutableStateOf("") }
@@ -60,6 +63,9 @@ fun SettingsScreen(
 
     val vm: SettingsViewModel = viewModel()
     val routineVm: MeterRoutineViewModel = viewModel()
+    val scope = rememberCoroutineScope()
+    val referenceLoading by mainVm.referenceLoading.collectAsState()
+    var referenceMessage by remember { mutableStateOf<String?>(null) }
 
     val storedPin by vm.observePin(userId).collectAsState(initial = null)
     val routineConfig by routineVm.observeConfig(userId).collectAsState(
@@ -111,6 +117,14 @@ fun SettingsScreen(
             }
 
             Text("Nastavitve", style = MaterialTheme.typography.titleMedium)
+
+            Button(enabled = !referenceLoading, onClick = {
+                scope.launch {
+                    val result = mainVm.refreshReferenceData()
+                    referenceMessage = result.exceptionOrNull()?.message ?: "Šifranti so uspešno preneseni."
+                }
+            }) { Text(if (referenceLoading) "Prenašanje šifrantov..." else "Prenesi šifrante") }
+            referenceMessage?.let { Text(it) }
 
             SettingsItem(
                 icon = { Icon(Icons.Default.Key, contentDescription = null) },

@@ -2,6 +2,10 @@
 
 Aplikacija ENOS PTE je namenjena popisu števcev na lokacijah **Jesenice** in **Bela** ter vodenju dostav **sekancev** (tehtanje, vzorčenje, sušenje). Odčitki števcev se po pregledu pošljejo na strežnik, iz katerega se pripravlja dnevno poročilo.
 
+Ob prvi uporabi se mora naprava povezati s strežnikom in prenesti šifrante. Dokler prenos ne uspe, uporaba aplikacije ni mogoča; na začetnem zaslonu je mogoče tudi nastaviti naslov strežnika. Po uspešnem prenosu aplikacija uporablja lokalno shranjene šifrante in jih ob zagonu poskuša osvežiti. Ročni prenos je na voljo v nastavitvah. Pred pošiljanjem se šifranti ponovno prenesejo; če prenos ne uspe, podatki ostanejo na napravi.
+
+Ta različica predvideva prazno lokalno shrambo ob prvem prehodu; obstoječih odčitkov in rutin ne preseli.
+
 ---
 
 ## Vsebina

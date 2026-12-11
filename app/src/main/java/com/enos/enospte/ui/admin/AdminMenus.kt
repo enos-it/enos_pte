@@ -118,7 +118,9 @@ fun AdminSettingsMenuScreen(
     onInitialReadings: () -> Unit,
     onContainerTares: () -> Unit,
     onReset: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRefreshReferenceData: () -> Unit,
+    referenceMessage: String
 ) {
     val settingsVm: SettingsViewModel = viewModel()
     val serverUrl by settingsVm.serverUrl.collectAsState(initial = ReadingApiService.DEFAULT_BASE_URL)
@@ -140,6 +142,7 @@ fun AdminSettingsMenuScreen(
     }
 
     AdminSubmenu(title = "NASTAVITVE", onBack = onBack) {
+        DashboardItem("PRENESI ŠIFRANTE", referenceMessage, { Icon(Icons.Default.Dns, null) }, onRefreshReferenceData)
         DashboardItem("NASLOV STREŽNIKA", serverUrl, { Icon(Icons.Default.Dns, null) }) { showServerDialog = true }
         DashboardItem("ZAČETNA STANJA (TEST)", "Vrednosti vseh števcev za pregled in pošiljanje v bazo", { Icon(Icons.Default.PlaylistAdd, null) }, onInitialReadings)
         DashboardItem("TEŽE POSOD ZA SEKANCE", "Tare praznih posod 1–12 za izračun vlage", { Icon(Icons.Default.MonitorWeight, null) }, onContainerTares)

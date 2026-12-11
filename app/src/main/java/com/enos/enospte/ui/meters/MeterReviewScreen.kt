@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.enos.enospte.data.model.Meter
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.model.displayName
-import com.enos.enospte.data.source.MeterCatalog
 import com.enos.enospte.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -78,13 +77,16 @@ fun MeterReviewScreen(
     val unsent by remember(enteredBy) { vm.unsentReadings(enteredBy) }
         .collectAsState(initial = emptyList())
 
-    val meters = remember { MeterCatalog.getMeters() }
+    val referenceData by vm.referenceData.collectAsState()
+    val meters = remember(referenceData) { referenceData?.appMeters().orEmpty() }
+    if (meters.isEmpty()) return
     val meterById = remember(meters) { meters.associateBy { it.id } }
     val catalogIndex = remember(meters) { meters.withIndex().associate { (i, m) -> m.id to i } }
     val sites = remember(meters) { meters.map { it.site }.distinct() }
 
     var selectedSiteIndex by rememberSaveable { mutableStateOf(0) }
-    val selectedSite = sites.getOrElse(selectedSiteIndex) { sites.first() }
+    val safeSiteIndex = selectedSiteIndex.coerceIn(sites.indices)
+    val selectedSite = sites[safeSiteIndex]
 
     var editing by remember { mutableStateOf<Reading?>(null) }
     var isSending by remember { mutableStateOf(false) }
@@ -93,11 +95,12 @@ fun MeterReviewScreen(
     val scope = rememberCoroutineScope()
 
     // Skupine v vrstnem redu kataloga, števci znotraj skupine prav tako.
-    val groupsForSite: List<Pair<String, List<Reading>>> = remember(unsent, selectedSite) {
+    val groupsForSite: List<Pair<String, List<Reading>>> = remember(unsent, selectedSite, meterById, catalogIndex, sites) {
         unsent
-            .filter { meterById[it.meterId]?.site == selectedSite }
+            .filter { meterById[it.meterId]?.site == selectedSite ||
+                (meterById[it.meterId] == null && selectedSite == sites.first()) }
             .sortedWith(compareBy({ catalogIndex[it.meterId] ?: Int.MAX_VALUE }, { it.timestampMs }))
-            .groupBy { meterById[it.meterId]?.group ?: "OSTALO" }
+            .groupBy { meterById[it.meterId]?.group ?: "Števci, ki jih ni v šifrantu" }
             .toList()
     }
 
@@ -165,13 +168,13 @@ fun MeterReviewScreen(
                     .padding(padding)
             ) {
                 TabRow(
-                    selectedTabIndex = selectedSiteIndex,
+                    selectedTabIndex = safeSiteIndex,
                     containerColor = Color.Transparent
                 ) {
                     sites.forEachIndexed { index, site ->
                         val count = unsent.count { meterById[it.meterId]?.site == site }
                         Tab(
-                            selected = index == selectedSiteIndex,
+                            selected = index == safeSiteIndex,
                             onClick = { selectedSiteIndex = index },
                             text = { Text(if (count > 0) "$site ($count)" else site) }
                         )
