@@ -2,7 +2,7 @@
 
 Aplikacija ENOS PTE je namenjena popisu števcev na lokacijah **Jesenice** in **Bela** ter vodenju dostav **sekancev** (tehtanje, vzorčenje, sušenje). Odčitki števcev se po pregledu pošljejo na strežnik, iz katerega se pripravlja dnevno poročilo.
 
-Ob prvi uporabi se mora naprava povezati s strežnikom in prenesti šifrante. Dokler prenos ne uspe, uporaba aplikacije ni mogoča; na začetnem zaslonu je mogoče tudi nastaviti naslov strežnika. Po uspešnem prenosu aplikacija uporablja lokalno shranjene šifrante in jih ob zagonu poskuša osvežiti. Ročni prenos je na voljo v nastavitvah. Pred pošiljanjem se šifranti ponovno prenesejo; če prenos ne uspe, podatki ostanejo na napravi.
+Ob prvi uporabi se mora naprava povezati s strežnikom in prenesti šifrante. Dokler prenos ne uspe, uporaba aplikacije ni mogoča; na začetnem zaslonu je mogoče tudi nastaviti naslov strežnika. Po uspešnem prenosu aplikacija uporablja lokalno shranjene šifrante in jih ob zagonu poskuša osvežiti. Ročni prenos je na voljo v nastavitvah. Pred pošiljanjem odčitkov in dostav se šifranti ponovno prenesejo; če prenos ne uspe, podatki ostanejo na napravi.
 
 Ta različica predvideva prazno lokalno shrambo ob prvem prehodu; obstoječih odčitkov in rutin ne preseli.
 
@@ -220,17 +220,19 @@ Obhod se opravi vsak dan v dnevni izmeni. V glavnem meniju izberi **OBHOD**.
 
 ### 7.2 Izpolnjevanje
 
-- Na zaslonu je cel seznam, razdeljen po prostorih (**KONTROLNA SOBA**, **SILOS**, **KOTLOVNICA**). Sestavljene postavke (npr. hidravlika štokerja) imajo podtočke.
+- Na zaslonu so aktivne kontrolne točke iz prenesenega šifranta, razdeljene po prostorih. Sestavljene postavke (npr. hidravlika štokerja) imajo podtočke. Če šifrant kontrolnih točk ni na voljo, ga prenesi v nastavitvah.
 - Pri vsaki točki pritisni **✔** (OK) ali **✖** (ni OK). Odgovor lahko kadarkoli zamenjaš.
 - Pri **✖** se odpre polje **Komentar (neobvezno)**.
-- Zgoraj desno je napredek (npr. *18 / 27*).
+- Zgoraj desno je napredek glede na trenutno aktivne kontrolne točke.
 - Ko so odgovorjene vse točke, pritisni **ZAKLJUČI OBHOD**. Prikaže se povzetek: *vse OK* ali seznam napak s komentarji.
 
 ### 7.3 Zgodovina in popravki
 
 - Pod gumbom je **Zgodovina obhodov** (datum, uporabnik, *Vse OK* / *Napak: N*). Obhod odpreš z dotikom.
-- Svoj zaključen obhod lahko še popraviš ali izbrišeš (**Izbriši obhod** na dnu obhoda), dokler ni poslan na strežnik (pošiljanje bo dodano kasneje). Popravki se shranijo sproti.
+- Gumb **Pošlji obhode** pošlje vse zaključene, neizbrisane in še neposlane obhode s te naprave. Po uspešnem pošiljanju so označeni kot poslani; ob napaki ostanejo neposlani.
+- Svoj zaključen obhod lahko še popraviš ali izbrišeš (**Izbriši obhod** na dnu obhoda), dokler ni poslan na strežnik. Popravki se shranijo sproti.
 - Izbrisan obhod izgine iz zgodovine, admin pa ga še vidi.
+- Prejšnji odgovori ohranijo zapisano besedilo tudi, če se šifrant spremeni ali točka ni več aktivna.
 
 ### 7.4 Vrstni red obhoda
 

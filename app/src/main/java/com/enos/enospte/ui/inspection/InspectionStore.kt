@@ -53,6 +53,15 @@ private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 fun formatDateTime(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZONE).format(DATE_TIME)
 fun formatTime(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZONE).format(TIME)
 
+internal fun markUnchangedInspectionsSent(
+    current: List<Inspection>, sent: List<Inspection>, sentAtMs: Long
+): List<Inspection> {
+    val snapshots = sent.associateBy { it.uid }
+    return current.map { inspection ->
+        if (snapshots[inspection.uid] == inspection) inspection.copy(sentAtMs = sentAtMs) else inspection
+    }
+}
+
 /** Lokalna shramba obhodov (na napravi) in vrstnega reda obhoda po uporabnikih. */
 class InspectionStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("enos_inspections_v1", Context.MODE_PRIVATE)
@@ -114,6 +123,13 @@ class InspectionStore(context: Context) {
 
     fun get(uid: String): Inspection? = all().firstOrNull { it.uid == uid }
 
+    /** Označi samo obhode, ki se med pošiljanjem niso spremenili. */
+    fun markSent(sent: List<Inspection>, sentAtMs: Long) {
+        val items = all()
+        val updated = markUnchangedInspectionsSent(items, sent, sentAtMs)
+        if (updated != items) persist(updated)
+    }
+
     /** PONASTAVITEV: izbriše vse obhode. Vrstni redi obhoda uporabnikov ostanejo. */
     fun clearAll() {
         persist(emptyList())
@@ -159,12 +175,12 @@ class InspectionStore(context: Context) {
     }
 
     /** ✔ / ✖ za točko. Pri ✔ se komentar pobriše, pri ✖ ostane, če je že bil vpisan. */
-    fun setAnswer(uid: String, pointId: String, ok: Boolean, editor: String, isAdmin: Boolean): Inspection? = update(uid, editor, isAdmin) { i ->
+    fun setAnswer(uid: String, pointId: String, text: String, ok: Boolean, editor: String, isAdmin: Boolean): Inspection? = update(uid, editor, isAdmin) { i ->
         val now = System.currentTimeMillis()
         val previous = i.answer(pointId)
         val answer = InspectionAnswer(
             pointId = pointId,
-            text = InspectionChecklist.pointLabel(pointId),
+            text = text,
             ok = ok,
             comment = if (ok) "" else previous?.comment.orEmpty(),
             atMs = now
@@ -214,7 +230,7 @@ class InspectionStore(context: Context) {
     fun savedOrder(userId: String): List<String> =
         prefs.getString("order_$userId", null)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
 
-    fun orderedSteps(userId: String): List<InspectionStep> = InspectionChecklist.ordered(savedOrder(userId))
+    fun orderedSteps(userId: String, checklist: InspectionChecklist): List<InspectionStep> = checklist.ordered(savedOrder(userId))
 
     fun hasCustomOrder(userId: String): Boolean = savedOrder(userId).isNotEmpty()
 

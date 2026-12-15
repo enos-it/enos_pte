@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.enos.enospte.ui.dashboard.EnosTopLogo
 import com.enos.enospte.ui.theme.EnosBackground
 import com.enos.enospte.ui.theme.EnosRed
+import com.enos.enospte.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 
 private val OkGreen = Color(0xFF2E7D32)
 private val Unselected = Color(0xFFE3E6E4)
@@ -32,6 +34,7 @@ private fun InspectionScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     EnosBackground {
@@ -45,7 +48,8 @@ private fun InspectionScaffold(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             },
-            bottomBar = bottomBar
+            bottomBar = bottomBar,
+            snackbarHost = snackbarHost
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -65,14 +69,23 @@ fun InspectionHomeScreen(
     store: InspectionStore,
     userId: String,
     user: String,
+    vm: MainViewModel,
+    checklist: InspectionChecklist?,
     onOpen: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var refresh by remember { mutableStateOf(0) }
     val open = remember(refresh) { store.openFor(userId) }
-    val history = remember(refresh) { store.all().filter { it.isFinished && !it.isDeleted }.sortedByDescending { it.startedMs }.take(60) }
+    val finished = remember(refresh) { store.all().filter { it.isFinished && !it.isDeleted } }
+    val history = remember(finished) { finished.sortedByDescending { it.startedMs }.take(60) }
+    val pendingCount = finished.count { !it.isSent }
+    var isSending by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var confirmToday by remember { mutableStateOf<Inspection?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    val activeIds = checklist?.pointIds.orEmpty()
+    val openAnswered = open?.answers?.count { it.pointId in activeIds } ?: 0
 
     fun startNew() {
         val created = store.start(userId, user)
@@ -94,22 +107,26 @@ fun InspectionHomeScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Zavrzi nedokončan obhod?") },
-            text = { Text("Odgovori tega obhoda (${open.answeredCount}/${InspectionChecklist.pointCount}) bodo izbrisani.") },
+            text = { Text("Odgovori tega obhoda (${open.answeredCount}) bodo izbrisani.") },
             confirmButton = { TextButton(onClick = { store.discard(open.uid); confirmDiscard = false; refresh++ }) { Text("ZAVRZI", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Prekliči") } }
         )
     }
 
-    InspectionScaffold(title = "OBHOD", onBack = onBack) {
+    InspectionScaffold(title = "OBHOD", onBack = onBack, snackbarHost = { SnackbarHost(snackbar) }) {
         Text("Obhod biomasne kotlovnice", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (checklist == null || checklist.pointCount == 0) {
+            Text("Šifrant aktivnih kontrolnih točk ni na voljo. Prenesi šifrante v nastavitvah.", color = MaterialTheme.colorScheme.error)
+        }
 
         if (open != null) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Nedokončan obhod", fontWeight = FontWeight.SemiBold)
-                    Text("Začet ${formatDateTime(open.startedMs)} · ${open.answeredCount} / ${InspectionChecklist.pointCount}")
+                    Text("Začet ${formatDateTime(open.startedMs)}" +
+                        if (checklist != null) " · $openAnswered / ${checklist.pointCount}" else "")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onOpen(open.uid) }) { Text("NADALJUJ") }
+                        Button(onClick = { onOpen(open.uid) }, enabled = checklist != null && checklist.pointCount > 0) { Text("NADALJUJ") }
                         TextButton(onClick = { confirmDiscard = true }) { Text("Zavrzi", color = MaterialTheme.colorScheme.error) }
                     }
                 }
@@ -120,19 +137,38 @@ fun InspectionHomeScreen(
                     val today = store.finishedToday()
                     if (today != null) confirmToday = today else startNew()
                 },
+                enabled = checklist != null && checklist.pointCount > 0,
                 modifier = Modifier.fillMaxWidth().height(56.dp)
             ) { Text("ZAČNI OBHOD") }
         }
 
         Spacer(Modifier.height(4.dp))
         Text("Zgodovina obhodov", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Button(
+            enabled = pendingCount > 0 && !isSending,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                isSending = true
+                scope.launch {
+                    try {
+                        vm.sendInspections(store, user).fold(
+                            onSuccess = { snackbar.showSnackbar("Poslano na strežnik: $it.") },
+                            onFailure = { snackbar.showSnackbar("Pošiljanje ni uspelo. ${it.message.orEmpty()}") }
+                        )
+                    } finally {
+                        isSending = false
+                        refresh++
+                    }
+                }
+            }
+        ) { Text(if (isSending) "Pošiljam..." else "Pošlji obhode ($pendingCount)") }
         if (history.isEmpty()) Text("Ni še zaključenih obhodov.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        history.forEach { i -> InspectionSummaryCard(i, onClick = { onOpen(i.uid) }) }
+        history.forEach { i -> InspectionSummaryCard(i, checklist, onClick = { onOpen(i.uid) }) }
     }
 }
 
 @Composable
-fun InspectionSummaryCard(i: Inspection, onClick: () -> Unit) {
+fun InspectionSummaryCard(i: Inspection, checklist: InspectionChecklist?, onClick: () -> Unit) {
     val fails = i.failedAnswers.size
     OutlinedCard(
         onClick = onClick,
@@ -143,9 +179,14 @@ fun InspectionSummaryCard(i: Inspection, onClick: () -> Unit) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(formatDateTime(i.startedMs), fontWeight = FontWeight.Bold)
             Text(i.user + if (i.updatedBy.isNotBlank()) " · popravil ${i.updatedBy}" else "")
+            if (i.isFinished && !i.isDeleted) {
+                Text(if (i.isSent) "Poslan" else "Ni poslan", style = MaterialTheme.typography.bodySmall)
+            }
             when {
                 i.isDeleted -> Text("Izbrisal ${i.deletedBy} · ${formatDateTime(i.deletedMs ?: 0L)}", color = MaterialTheme.colorScheme.error)
-                !i.isFinished -> Text("Nedokončan · ${i.answeredCount} / ${InspectionChecklist.pointCount}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                !i.isFinished -> Text("Nedokončan · " + if (checklist != null)
+                    "${i.answers.count { it.pointId in checklist.pointIds }} / ${checklist.pointCount}" else "${i.answeredCount}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 fails == 0 -> Text("✔ Vse OK", color = OkGreen, fontWeight = FontWeight.SemiBold)
                 else -> Text("✖ Napak: $fails", color = EnosRed, fontWeight = FontWeight.SemiBold)
             }
@@ -163,6 +204,7 @@ fun InspectionFormScreen(
     uid: String?,
     userId: String?,
     user: String,
+    checklist: InspectionChecklist?,
     isAdmin: Boolean = false,
     onBack: () -> Unit
 ) {
@@ -176,13 +218,15 @@ fun InspectionFormScreen(
     val isOwner = userId != null && userId == current.userId
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmPermanent by remember { mutableStateOf(false) }
-    val steps = remember(current.userId) { store.orderedSteps(current.userId) }
+    val steps = remember(current.userId, checklist) { checklist?.let { store.orderedSteps(current.userId, it) }.orEmpty() }
+    val activeIds = remember(checklist) { checklist?.pointIds.orEmpty() }
     val comments = remember(current.uid) {
         mutableStateMapOf<String, String>().apply { current.answers.forEach { put(it.pointId, it.comment) } }
     }
     var showSummary by remember { mutableStateOf(false) }
-    val total = InspectionChecklist.pointCount
-    val answered = current.answeredCount
+    val total = checklist?.pointCount ?: 0
+    val answered = current.answers.count { it.pointId in activeIds }
+    val missingAnswers = current.answers.filter { it.pointId !in activeIds }
 
     if (showSummary) {
         val fails = current.failedAnswers
@@ -254,7 +298,7 @@ fun InspectionFormScreen(
                         }
                         Button(
                             onClick = { inspection = store.finish(current.uid, user); showSummary = true },
-                            enabled = answered == total,
+                            enabled = total > 0 && answered == total,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("ZAKLJUČI OBHOD") }
                     }
@@ -284,6 +328,8 @@ fun InspectionFormScreen(
 
         var previousArea: String? = null
         steps.forEach { step ->
+            val visiblePoints = if (current.isFinished) step.points.filter { current.answer(it.id) != null } else step.points
+            if (visiblePoints.isEmpty()) return@forEach
             if (step.area != previousArea) {
                 Text(step.area, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
@@ -293,20 +339,28 @@ fun InspectionFormScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .93f))) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     step.component?.let { Text(it, fontWeight = FontWeight.SemiBold) }
-                    step.points.forEach { point ->
+                    visiblePoints.forEach { point ->
                         val answer = current.answer(point.id)
+                        val label = if (step.component != null) "${step.component} – ${point.text}" else point.text
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(point.text, modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            Text(if (current.isFinished && answer != null) answer.text else point.text, modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 style = if (step.component != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge)
                             AnswerButton(
                                 selected = answer?.ok == true, ok = true, enabled = editable,
-                                onClick = { inspection = store.setAnswer(current.uid, point.id, true, user, isAdmin) ?: inspection; comments.remove(point.id) }
+                                onClick = { inspection = store.setAnswer(current.uid, point.id, label, true, user, isAdmin) ?: inspection; comments.remove(point.id) }
                             )
                             Spacer(Modifier.width(8.dp))
                             AnswerButton(
                                 selected = answer?.ok == false, ok = false, enabled = editable,
-                                onClick = { inspection = store.setAnswer(current.uid, point.id, false, user, isAdmin) ?: inspection }
+                                onClick = { inspection = store.setAnswer(current.uid, point.id, label, false, user, isAdmin) ?: inspection }
                             )
+                        }
+                        if (missingAnswers.isNotEmpty()) {
+                            Text("Prejšnje kontrolne točke", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            missingAnswers.forEach { answer ->
+                                Text("${if (answer.ok) "✔" else "✖"} ${answer.text}" +
+                                    if (answer.comment.isNotBlank()) "\n${answer.comment}" else "")
+                            }
                         }
                         if (answer != null && !answer.ok) {
                             if (editable) {
@@ -360,20 +414,23 @@ private fun AnswerButton(selected: Boolean, ok: Boolean, enabled: Boolean, onCli
 // =====================================================================================
 
 @Composable
-fun InspectionOrderScreen(store: InspectionStore, userId: String, onBack: () -> Unit) {
-    val order = remember { mutableStateListOf<InspectionStep>().apply { addAll(store.orderedSteps(userId)) } }
+fun InspectionOrderScreen(store: InspectionStore, userId: String, checklist: InspectionChecklist?, onBack: () -> Unit) {
+    val order = remember(checklist) { mutableStateListOf<InspectionStep>().apply { if (checklist != null) addAll(store.orderedSteps(userId, checklist)) } }
     var message by remember { mutableStateOf("") }
 
     InspectionScaffold(title = "Vrstni red obhoda", onBack = onBack) {
         Text("Uredi vrstni red postavk, kot hodiš po kotlovnici. Izpustiti jih ni mogoče – obhod vedno zajame vse.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (checklist == null || checklist.pointCount == 0) {
+            Text("Šifrant aktivnih kontrolnih točk ni na voljo. Prenesi šifrante v nastavitvah.", color = MaterialTheme.colorScheme.error)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { store.saveOrder(userId, order.map { it.id }); message = "Vrstni red shranjen." }) { Text("Shrani") }
+            Button(enabled = order.isNotEmpty(), onClick = { store.saveOrder(userId, order.flatMap { step -> step.points.map { it.id } }); message = "Vrstni red shranjen." }) { Text("Shrani") }
             OutlinedButton(onClick = {
                 store.resetOrder(userId)
-                order.clear(); order.addAll(InspectionChecklist.steps)
+                order.clear(); order.addAll(checklist?.steps.orEmpty())
                 message = "Ponastavljeno na privzeti vrstni red."
-            }) { Text("Privzeti vrstni red") }
+            }, enabled = checklist != null && checklist.pointCount > 0) { Text("Privzeti vrstni red") }
         }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
 
@@ -403,12 +460,12 @@ fun InspectionOrderScreen(store: InspectionStore, userId: String, onBack: () -> 
 // =====================================================================================
 
 @Composable
-fun AdminInspectionsScreen(store: InspectionStore, onOpen: (String) -> Unit, onBack: () -> Unit) {
+fun AdminInspectionsScreen(store: InspectionStore, checklist: InspectionChecklist?, onOpen: (String) -> Unit, onBack: () -> Unit) {
     val items = remember { store.all().sortedByDescending { it.startedMs } }
     InspectionScaffold(title = "OBHODI", onBack = onBack) {
         Text("Vsi obhodi biomasne kotlovnice (tudi nedokončani in izbrisani). Odpri za ogled, popravek ali izbris.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (items.isEmpty()) Text("Ni še obhodov.")
-        items.forEach { i -> InspectionSummaryCard(i, onClick = { onOpen(i.uid) }) }
+        items.forEach { i -> InspectionSummaryCard(i, checklist, onClick = { onOpen(i.uid) }) }
     }
 }

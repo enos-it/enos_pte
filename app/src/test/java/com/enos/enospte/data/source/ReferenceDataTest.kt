@@ -71,4 +71,20 @@ class ReferenceDataTest {
         assertFalse(data.appMeters().single().cumulative)
         assertNull(data.supplierId("Dobavitelj"))
     }
+
+    @Test
+    fun parsesAndValidatesInspectionPoints() {
+        val point = """{"id":"ks_shema","area":"Soba","component":null,"text":"Shema","sortOrder":1,"active":true}"""
+        val withPoints = json.replace("\"sites\":", "\"inspectionPoints\":[$point], \"sites\":")
+        val parsed = ReferenceData.parse(withPoints).inspectionPoints!!.single()
+        assertEquals("ks_shema", parsed.id)
+        assertEquals("Shema", parsed.text)
+        assertEquals(true, parsed.active)
+        assertThrows(IllegalArgumentException::class.java) {
+            ReferenceData.parse(withPoints.replace("[$point]", "[$point,$point]"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ReferenceData.parse(withPoints.replace("\"sortOrder\":1,", ""))
+        }
+    }
 }

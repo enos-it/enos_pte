@@ -8,11 +8,13 @@ import com.enos.enospte.data.db.DatabaseProvider
 import com.enos.enospte.data.model.ActivityLog
 import com.enos.enospte.data.model.Reading
 import com.enos.enospte.data.repository.ActivityLogRepository
+import com.enos.enospte.data.repository.InspectionRepository
 import com.enos.enospte.data.repository.ReadingRepository
 import com.enos.enospte.data.repository.SendResult
 import com.enos.enospte.data.repository.WoodchipRepository
 import com.enos.enospte.data.repository.WoodchipSendResult
 import com.enos.enospte.ui.woodchips.WoodchipStore
+import com.enos.enospte.ui.inspection.InspectionStore
 import com.enos.enospte.data.source.TestInitialReadings
 import com.enos.enospte.data.source.ReferenceData
 import com.enos.enospte.data.source.ReferenceDataStore
@@ -140,5 +142,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val url = referenceUrl ?: return Result.failure(IllegalStateException("Šifranti niso naloženi."))
         val data = _referenceData.value ?: return Result.failure(IllegalStateException("Šifranti niso naloženi."))
         return WoodchipRepository(store, data).sendFinished(url, enteredBy)
+    }
+
+    suspend fun sendInspections(store: InspectionStore, enteredBy: String): Result<Int> = try {
+        InspectionRepository(store).sendFinished(prefs.getServerUrl(), enteredBy)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 }

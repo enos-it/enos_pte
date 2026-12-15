@@ -12,11 +12,17 @@ data class ReferenceMeter(
     val meterNameId: Int?, val name: String?, val decimals: Int?, val cumulative: Boolean?
 )
 
+data class ReferenceInspectionPoint(
+    val id: String?, val area: String?, val component: String?, val text: String?,
+    val sortOrder: Int?, val active: Boolean?
+)
+
 data class ReferenceData(
     val sites: List<ReferenceItem>?, val groups: List<ReferenceItem>?,
     val subGroups: List<ReferenceItem>?, val units: List<ReferenceItem>?,
     val meterNames: List<ReferenceItem>?, val chipSuppliers: List<ReferenceItem>?,
-    val meters: List<ReferenceMeter>?
+    val meters: List<ReferenceMeter>?,
+    val inspectionPoints: List<ReferenceInspectionPoint>? = null
 ) {
     fun validate(): ReferenceData {
         fun items(label: String, values: List<ReferenceItem>?): Map<Int, String> {
@@ -48,6 +54,14 @@ data class ReferenceData(
                 it.siteId in siteMap && it.groupId in groupMap &&
                 it.subGroupId in subGroupMap && it.unitId in unitMap && it.meterNameId in meterNameMap) {
                 "Neveljaven števec ${it.code}; preveri tudi meterNameId."
+            }
+        }
+        inspectionPoints?.let { points ->
+            require(points.all {
+                !it.id.isNullOrBlank() && !it.area.isNullOrBlank() && !it.text.isNullOrBlank() &&
+                    (it.component == null || it.component.isNotBlank()) && it.sortOrder != null && it.active != null
+            } && points.map { it.id }.distinct().size == points.size) {
+                "Neveljaven šifrant kontrolnih točk obhoda."
             }
         }
         return this

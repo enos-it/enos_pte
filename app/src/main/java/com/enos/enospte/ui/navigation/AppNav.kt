@@ -32,6 +32,7 @@ import com.enos.enospte.ui.inspection.InspectionFormScreen
 import com.enos.enospte.ui.inspection.InspectionHomeScreen
 import com.enos.enospte.ui.inspection.InspectionOrderScreen
 import com.enos.enospte.ui.inspection.InspectionStore
+import com.enos.enospte.ui.inspection.InspectionChecklist
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ fun AppNav(sessionVm: SessionViewModel) {
     val inspectionStore = remember(context) { InspectionStore(context) }
     var openInspectionId by remember { mutableStateOf<String?>(null) }
     val referenceData by mainVm.referenceData.collectAsState()
+    val checklist = remember(referenceData) { referenceData?.inspectionPoints?.let { InspectionChecklist(it) } }
     val referenceError by mainVm.referenceError.collectAsState()
     val referenceLoading by mainVm.referenceLoading.collectAsState()
     val settingsVm: SettingsViewModel = viewModel()
@@ -208,6 +210,8 @@ fun AppNav(sessionVm: SessionViewModel) {
                 store = inspectionStore,
                 userId = userId,
                 user = session.enteredBy.orEmpty(),
+                vm = mainVm,
+                checklist = checklist,
                 onOpen = { id -> openInspectionId = id; nav.navigate(Routes.INSPECTION_FORM) },
                 onBack = { nav.popBackStack() }
             )
@@ -218,7 +222,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 LaunchedEffect(Unit) { sessionVm.logout() }
                 return@composable
             }
-            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy.orEmpty(), onBack = { nav.popBackStack() })
+            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy.orEmpty(), checklist = checklist, onBack = { nav.popBackStack() })
         }
 
         composable(Routes.INSPECTION_ORDER) {
@@ -227,7 +231,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 LaunchedEffect(Unit) { sessionVm.logout() }
                 return@composable
             }
-            InspectionOrderScreen(store = inspectionStore, userId = userId, onBack = { nav.popBackStack() })
+            InspectionOrderScreen(store = inspectionStore, userId = userId, checklist = checklist, onBack = { nav.popBackStack() })
         }
 
         composable(Routes.ADMIN_INSPECTIONS) {
@@ -237,6 +241,7 @@ fun AppNav(sessionVm: SessionViewModel) {
             }
             AdminInspectionsScreen(
                 store = inspectionStore,
+                checklist = checklist,
                 onOpen = { id -> openInspectionId = id; nav.navigate(Routes.ADMIN_INSPECTION_FORM) },
                 onBack = { nav.popBackStack() }
             )
@@ -248,7 +253,7 @@ fun AppNav(sessionVm: SessionViewModel) {
                 return@composable
             }
             // Admin lahko ureja ali izbriše katerikoli obhod.
-            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy ?: "Admin", isAdmin = true, onBack = { nav.popBackStack() })
+            InspectionFormScreen(store = inspectionStore, uid = openInspectionId, userId = session.userId, user = session.enteredBy ?: "Admin", checklist = checklist, isAdmin = true, onBack = { nav.popBackStack() })
         }
 
         metersGraph(

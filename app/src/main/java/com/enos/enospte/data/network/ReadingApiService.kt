@@ -20,6 +20,11 @@ interface ReadingApiService {
         @Body deliveries: List<ServerReadingChip>
     ): Response<ResponseBody>
 
+    @POST("/api/inspections")
+    suspend fun postInspections(
+        @Body inspections: List<ServerReadingInspection>
+    ): Response<ResponseBody>
+
     @POST("api/measures")
     suspend fun postReadings(
         @Body readings: List<ServerReading>
