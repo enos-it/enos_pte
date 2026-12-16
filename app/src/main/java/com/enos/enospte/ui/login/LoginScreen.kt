@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.runtime.*
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,13 +26,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.enos.enospte.R
 import com.enos.enospte.data.datastore.UserPrefsStorage
+import com.enos.enospte.data.network.ReadingApiService
+import com.enos.enospte.data.repository.AuthException
+import com.enos.enospte.data.repository.AuthRepository
 import com.enos.enospte.domain.model.UserProfile
 import com.enos.enospte.domain.model.UserRole
-import com.enos.enospte.data.source.UserCatalog
-import com.enos.enospte.viewmodel.UsersViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.gson.JsonParseException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,11 +44,42 @@ fun LoginScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { UserPrefsStorage(context) }
-    val usersVm: UsersViewModel = viewModel()
-    val allUsers by usersVm.users.collectAsState()
+    var allUsers by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
+    var usersLoading by remember { mutableStateOf(true) }
+    var usersError by remember { mutableStateOf<String?>(null) }
+    var refreshCount by remember { mutableIntStateOf(0) }
 
     // ---- Entrance animation (replaces splash) ----
     val scope = rememberCoroutineScope()
+    var loginJob by remember { mutableStateOf<Job?>(null) }
+    var loggingIn by remember { mutableStateOf(false) }
+
+    fun errorMessage(exception: Exception): String = when (exception) {
+        is AuthException -> exception.message ?: "Napaka pri prijavi."
+        is IOException -> "Povezava s strežnikom ni uspela. Preveri omrežje in poskusi znova."
+        is JsonParseException -> "Strežnik je vrnil neveljavne podatke."
+        else -> "Naslov strežnika ali odgovor strežnika ni veljaven."
+    }
+
+    LaunchedEffect(refreshCount) {
+        usersLoading = true
+        usersError = null
+        allUsers = emptyList()
+        try {
+            prefs.removeLegacyPins()
+            allUsers = AuthRepository(ReadingApiService.create(prefs.getServerUrl())).getUsers()
+        } catch (e: AuthException) {
+            usersError = errorMessage(e)
+        } catch (e: IOException) {
+            usersError = errorMessage(e)
+        } catch (e: JsonParseException) {
+            usersError = errorMessage(e)
+        } catch (e: IllegalArgumentException) {
+            usersError = errorMessage(e)
+        } finally {
+            usersLoading = false
+        }
+    }
     val bgAlpha = remember { Animatable(0f) }
     val contentAlpha = remember { Animatable(0f) }
     val contentOffsetY = remember { Animatable(16f) } // px-ish, used as translationY
@@ -73,9 +106,7 @@ fun LoginScreen(
         }
     }
 
-    val admin = allUsers.firstOrNull { it.role == UserRole.ADMIN }
-        ?: UserProfile(id = "ADMIN", displayName = "Admin", role = UserRole.ADMIN)
-
+    val admins = allUsers.filter { it.role == UserRole.ADMIN }
     val users = allUsers.filter { it.role == UserRole.USER }
 
     var selected by remember { mutableStateOf<UserProfile?>(null) }
@@ -117,19 +148,12 @@ fun LoginScreen(
         }
     }
 
-    fun startAdminLogin() {
+    fun startAdminLogin(admin: UserProfile) {
         pin = ""
         error = null
         selected = admin
         adminArmed = false
     }
-
-    // DataStore override pin
-    val storedPin by selected?.let { u ->
-        prefs.observePin(u.id).collectAsState(initial = null)
-    } ?: remember { mutableStateOf<String?>(null) }
-
-    val effectivePin = storedPin ?: selected?.let { UserCatalog.defaultPin(it.id) }
 
     // open sheet when user selected
     LaunchedEffect(selected?.id) {
@@ -140,21 +164,36 @@ fun LoginScreen(
 
     fun tryLoginIfReady() {
         val user = selected ?: return
-        val expected = effectivePin ?: return
-
-        if (pin.length == 4) {
-            if (pin == expected) {
-                showPinSheet = false
-                onLoginSuccess(user)
-            } else {
-                error = "Napačen PIN."
-                pin = ""
+        if (pin.length == 4 && !loggingIn) {
+            val submittedPin = pin
+            loggingIn = true
+            loginJob = scope.launch {
+                try {
+                    val authenticated = AuthRepository(
+                        ReadingApiService.create(prefs.getServerUrl())
+                    ).login(user.id, submittedPin)
+                    pin = ""
+                    selected = null
+                    showPinSheet = false
+                    onLoginSuccess(authenticated)
+                } catch (e: AuthException) {
+                    error = errorMessage(e)
+                } catch (e: IOException) {
+                    error = errorMessage(e)
+                } catch (e: JsonParseException) {
+                    error = errorMessage(e)
+                } catch (e: IllegalArgumentException) {
+                    error = errorMessage(e)
+                } finally {
+                    pin = ""
+                    loggingIn = false
+                }
             }
         }
     }
 
     fun appendDigit(d: Char) {
-        if (pin.length >= 4) return
+        if (loggingIn || pin.length >= 4) return
         pin += d
         error = null
         if (pin.length == 4) tryLoginIfReady()
@@ -241,12 +280,14 @@ fun LoginScreen(
                 fontWeight = FontWeight.SemiBold
             )
 
-            if (adminArmed) {
+            if (adminArmed && admins.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                AssistChip(
-                    onClick = { startAdminLogin() },
-                    label = { Text("Admin prijava") }
-                )
+                admins.forEach { admin ->
+                    AssistChip(
+                        onClick = { startAdminLogin(admin) },
+                        label = { Text("Admin prijava: ${admin.displayName}") }
+                    )
+                }
             }
 
             Spacer(Modifier.height(34.dp))
@@ -255,7 +296,7 @@ fun LoginScreen(
                 expanded = menuExpanded,
                 onExpandedChange = { menuExpanded = !menuExpanded }
             ) {
-                val label = selected?.displayName?.takeIf { selected?.id != "ADMIN" }
+                val label = selected?.displayName?.takeIf { selected?.role != UserRole.ADMIN }
                     ?: "Izberi uporabnika"
 
                 OutlinedTextField(
@@ -297,10 +338,28 @@ fun LoginScreen(
                 }
             }
 
+            if (usersLoading) {
+                Text("Nalaganje uporabnikov...")
+            } else if (usersError != null) {
+                Text(usersError!!, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { refreshCount++ }) { Text("Poskusi znova") }
+            } else if (allUsers.isEmpty()) {
+                Text("Ni aktivnih uporabnikov. Obrni se na administratorja.")
+                TextButton(onClick = { refreshCount++ }) { Text("Osveži") }
+            } else {
+                TextButton(onClick = {
+                    loginJob?.cancel()
+                    selected = null
+                    showPinSheet = false
+                    refreshCount++
+                }) { Text("Osveži seznam uporabnikov") }
+            }
+
             if (selected != null) {
                 Spacer(Modifier.height(6.dp))
                 TextButton(
                     onClick = {
+                        loginJob?.cancel()
                         selected = null
                         showPinSheet = false
                         pin = ""
@@ -327,6 +386,7 @@ fun LoginScreen(
 
         ModalBottomSheet(
             onDismissRequest = {
+                loginJob?.cancel()
                 showPinSheet = false
                 pin = ""
                 error = null
@@ -364,17 +424,21 @@ fun LoginScreen(
                     Text(it, color = MaterialTheme.colorScheme.error)
                 }
 
+                if (loggingIn) Text("Prijavljanje...")
+
                 Spacer(Modifier.height(12.dp))
 
                 Keypad(
                     onDigit = { appendDigit(it) },
                     onBackspace = { backspace() },
-                    onClear = { clearPin() }
+                    onClear = { clearPin() },
+                    enabled = !loggingIn
                 )
 
                 Spacer(Modifier.height(10.dp))
 
                 TextButton(onClick = {
+                    loginJob?.cancel()
                     showPinSheet = false
                     pin = ""
                     error = null
@@ -389,7 +453,8 @@ fun LoginScreen(
 private fun Keypad(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    enabled: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
 
@@ -401,6 +466,7 @@ private fun Keypad(
             ) {
                 keys.forEach { k ->
                     Button(
+                        enabled = enabled,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1.0f),

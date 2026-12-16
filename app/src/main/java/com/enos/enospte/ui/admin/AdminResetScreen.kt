@@ -176,7 +176,7 @@ fun AdminResetScreen(
         AlertDialog(
             onDismissRequest = { confirmFull = 0 },
             title = { Text("Res ponastavim aplikacijo?") },
-            text = { Text("Aplikacija se bo zaprla. Ob naslednjem zagonu bo kot na novo nameščena (privzeti uporabniki in PIN-i, privzet naslov strežnika). Tega ni mogoče razveljaviti.") },
+            text = { Text("Aplikacija se bo zaprla. Ob naslednjem zagonu bo kot na novo nameščena s privzetim naslovom strežnika. Uporabniki in PIN-i na strežniku ostanejo nespremenjeni. Tega ni mogoče razveljaviti.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmFull = 0
@@ -201,7 +201,7 @@ fun AdminResetScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("1) Izbriši izbrane podatke", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Izbriše označene podatke na tej napravi. Uporabniki, PIN-i, rutine, vrstni red obhoda, naslov strežnika in teže posod OSTANEJO. Podatkov, ki so že na strežniku, to ne briše.",
+                        "Izbriše označene podatke na tej napravi. Rutine, vrstni red obhoda, naslov strežnika in teže posod OSTANEJO. Podatkov, uporabnikov in PIN-ov na strežniku to ne briše.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -247,7 +247,7 @@ fun AdminResetScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("2) Ponastavi aplikacijo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Izbriše VSE na tej napravi: odčitke, sekance, obhode, dnevnik, uporabnike in PIN-e, rutine, naslov strežnika, teže posod in predpomnilnik. " +
+                        "Izbriše VSE na tej napravi: odčitke, sekance, obhode, dnevnik, prijavo, rutine, naslov strežnika, teže posod in predpomnilnik. Uporabniki in PIN-i na strežniku ostanejo. " +
                             "Enako kot „Počisti shrambo“ v nastavitvah Androida. Aplikacija se zapre; ob naslednjem zagonu je kot na novo nameščena.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

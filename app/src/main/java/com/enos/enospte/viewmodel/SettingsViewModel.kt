@@ -35,22 +35,4 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun observePin(userId: String): Flow<String?> = prefs.observePin(userId)
-
-    fun setPin(userId: String, newPin: String) {
-        viewModelScope.launch {
-            prefs.setPin(userId, newPin)
-
-            activityDao.insert(
-                ActivityLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    timestampMs = System.currentTimeMillis(),
-                    userId = userId,
-                    userName = userId,
-                    type = ActivityEventType.PIN_CHANGED,
-                    message = "PIN changed"
-                )
-            )
-        }
-    }
 }

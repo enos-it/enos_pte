@@ -409,8 +409,6 @@ fun AppNav(sessionVm: SessionViewModel) {
             }
 
             AdminUsersScreen(
-                currentUserId = userId,
-                currentUserName = enteredBy,
                 onBack = { nav.popBackStack() }
             )
         }
@@ -461,7 +459,6 @@ fun AppNav(sessionVm: SessionViewModel) {
             SettingsScreen(
                 userId = userId,
                 enteredBy = enteredBy,
-                isAdmin = false,
                 showRoutineSettings = true,
                 onBack = { nav.popBackStack() },
                 onMeterOrder = { routineId ->

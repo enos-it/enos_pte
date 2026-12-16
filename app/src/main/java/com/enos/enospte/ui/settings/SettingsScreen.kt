@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -30,9 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enos.enospte.data.datastore.MeterRoutineConfig
 import com.enos.enospte.data.datastore.MeterRoutineDefinition
-import com.enos.enospte.data.source.UserCatalog
 import com.enos.enospte.viewmodel.MeterRoutineViewModel
-import com.enos.enospte.viewmodel.SettingsViewModel
 import com.enos.enospte.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -42,17 +39,12 @@ import java.util.UUID
 fun SettingsScreen(
     userId: String,
     enteredBy: String,
-    isAdmin: Boolean,
     showRoutineSettings: Boolean = true,
     onBack: () -> Unit,
     onMeterOrder: (String) -> Unit = {},
     onInspectionOrder: (() -> Unit)? = null,
     mainVm: MainViewModel
 ) {
-    var showPinDialog by remember { mutableStateOf(false) }
-    var newPin by rememberSaveable(showPinDialog) { mutableStateOf("") }
-    var pinError by rememberSaveable(showPinDialog) { mutableStateOf<String?>(null) }
-
     var showRoutines by rememberSaveable { mutableStateOf(false) }
 
     var showAddRoutineDialog by remember { mutableStateOf(false) }
@@ -61,13 +53,11 @@ fun SettingsScreen(
 
     var routineToDelete by remember { mutableStateOf<MeterRoutineDefinition?>(null) }
 
-    val vm: SettingsViewModel = viewModel()
     val routineVm: MeterRoutineViewModel = viewModel()
     val scope = rememberCoroutineScope()
     val referenceLoading by mainVm.referenceLoading.collectAsState()
     var referenceMessage by remember { mutableStateOf<String?>(null) }
 
-    val storedPin by vm.observePin(userId).collectAsState(initial = null)
     val routineConfig by routineVm.observeConfig(userId).collectAsState(
         initial = MeterRoutineConfig()
     )
@@ -126,15 +116,7 @@ fun SettingsScreen(
             }) { Text(if (referenceLoading) "Prenašanje šifrantov..." else "Prenesi šifrante") }
             referenceMessage?.let { Text(it) }
 
-            SettingsItem(
-                icon = { Icon(Icons.Default.Key, contentDescription = null) },
-                title = "Spremeni PIN",
-                subtitle = if (storedPin != null)
-                    "PIN je nastavljen"
-                else
-                    "Nastavi nov 4-mestni PIN",
-                onClick = { showPinDialog = true }
-            )
+            Text("Za spremembo PIN-a se obrni na administratorja; PIN-e upravlja v spletnem vmesniku.")
 
             if (showRoutineSettings) {
                 SettingsItem(
@@ -317,111 +299,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showPinDialog) {
-        var resetUserExpanded by remember { mutableStateOf(false) }
-        var resetTargetId by remember { mutableStateOf(userId) }
-
-        val allUsers = remember { UserCatalog.getUsers() }
-        val resetTarget = allUsers.firstOrNull { it.id == resetTargetId }
-
-        AlertDialog(
-            onDismissRequest = {
-                showPinDialog = false
-                newPin = ""
-                pinError = null
-            },
-            title = { Text("Spremeni PIN") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-
-                    if (isAdmin) {
-                        ExposedDropdownMenuBox(
-                            expanded = resetUserExpanded,
-                            onExpandedChange = { resetUserExpanded = !resetUserExpanded }
-                        ) {
-                            OutlinedTextField(
-                                value = resetTarget?.displayName ?: resetTargetId,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Uporabnik") },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(
-                                        expanded = resetUserExpanded
-                                    )
-                                },
-                                modifier = Modifier
-                                    .menuAnchor(
-                                        type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        enabled = true
-                                    )
-                                    .fillMaxWidth()
-                            )
-
-                            ExposedDropdownMenu(
-                                expanded = resetUserExpanded,
-                                onDismissRequest = { resetUserExpanded = false }
-                            ) {
-                                allUsers.forEach { u ->
-                                    DropdownMenuItem(
-                                        text = { Text("${u.displayName} (${u.id})") },
-                                        onClick = {
-                                            resetTargetId = u.id
-                                            resetUserExpanded = false
-                                            newPin = ""
-                                            pinError = null
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = newPin,
-                        onValueChange = {
-                            newPin = it.filter { ch -> ch.isDigit() }.take(4)
-                            pinError = null
-                        },
-                        label = { Text("Nov PIN (4 številke)") },
-                        singleLine = true,
-                        isError = pinError != null,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    pinError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (newPin.length != 4) {
-                        pinError = "PIN mora imeti 4 številke."
-                        return@TextButton
-                    }
-
-                    val targetId = if (isAdmin) resetTargetId else userId
-
-                    vm.setPin(targetId, newPin)
-
-                    showPinDialog = false
-                    newPin = ""
-                    pinError = null
-                }) {
-                    Text("Shrani")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showPinDialog = false
-                    newPin = ""
-                    pinError = null
-                }) {
-                    Text("Prekliči")
-                }
-            }
-        )
-    }
 }
 
 @Composable

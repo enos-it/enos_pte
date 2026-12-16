@@ -76,7 +76,7 @@ fun AdminHomeScreen(
                 Text("Pozdravljen, $enteredBy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(30.dp))
 
-                DashboardItem("UPORABNIKI", "Dodajanje, brisanje in PIN-i uporabnikov", { Icon(Icons.Default.People, null) }, onUsers)
+                DashboardItem("UPORABNIKI", "Upravljanje uporabnikov in PIN-ov v spletnem vmesniku", { Icon(Icons.Default.People, null) }, onUsers)
                 Spacer(Modifier.height(12.dp))
                 DashboardItem("ZGODOVINA", "Dogodki, števci, sekanci in obhodi", { Icon(Icons.Default.History, null) }, onHistory)
                 Spacer(Modifier.height(12.dp))

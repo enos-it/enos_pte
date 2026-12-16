@@ -10,8 +10,13 @@ import retrofit2.http.GET
 import com.google.gson.JsonObject
 
 /** REST API strežnika informatikov, ki odčitke zapisuje v SQL bazo. */
-/* TODO: get/post users */
 interface ReadingApiService {
+    @GET("api/users")
+    suspend fun getUsers(): Response<List<ServerUser?>>
+
+    @POST("api/auth/login")
+    suspend fun login(@Body request: LoginRequest): Response<ServerUser>
+
     @GET("api/reference-data")
     suspend fun getReferenceData(): Response<JsonObject>
 

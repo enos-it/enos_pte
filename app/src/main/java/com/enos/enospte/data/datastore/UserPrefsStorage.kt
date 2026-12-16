@@ -13,27 +13,9 @@ private val Context.userPrefsDataStore by preferencesDataStore(name = "user_pref
 
 class UserPrefsStorage(private val context: Context) {
 
-    private fun pinKey(userId: String) =
-        stringPreferencesKey("pin_${userId.uppercase()}")
-
-    fun observePin(userId: String): Flow<String?> {
-        val key = pinKey(userId)
-        return context.userPrefsDataStore.data.map { prefs -> prefs[key] }
-    }
-
-    suspend fun setPin(userId: String, newPin: String) {
-        val key = pinKey(userId)
-
+    suspend fun removeLegacyPins() {
         context.userPrefsDataStore.edit { prefs ->
-            prefs[key] = newPin
-        }
-    }
-
-    suspend fun removePin(userId: String) {
-        val key = pinKey(userId)
-
-        context.userPrefsDataStore.edit { prefs ->
-            prefs.remove(key)
+            prefs.asMap().keys.filter { it.name.startsWith("pin_") }.forEach { prefs.remove(it) }
         }
     }
 
